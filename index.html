@@ -82,6 +82,43 @@
   :root[data-theme="light"] .sidebar{background:#fffdfef5;border-top-color:#ead4df}
 }
 
+
+/* Phase 1 — Journal Pro */
+.filter-grid{display:grid;grid-template-columns:2fr repeat(5,minmax(110px,1fr));gap:9px;margin:15px 0 17px}
+.filter-control{min-width:0;background:#0c080d;border:1px solid var(--line);border-radius:10px;color:var(--text);padding:10px 11px;font-size:11px;outline:none;width:100%}
+.filter-control:focus{border-color:var(--pink)}
+.calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:7px}
+.calendar-weekday{text-align:center;color:var(--muted);font-size:10px;padding:6px 0}
+.calendar-day{min-height:74px;border:1px solid var(--line);background:#120d13;border-radius:10px;padding:8px 7px;display:flex;flex-direction:column;gap:5px;min-width:0}
+.calendar-day.blank{visibility:hidden}
+.calendar-day .day-number{font-size:10px;color:var(--muted)}
+.calendar-day .day-pnl{font-size:11px;font-weight:700;overflow:hidden;text-overflow:ellipsis}
+.calendar-day .day-count{font-size:9px;color:var(--muted)}
+.calendar-day.profit{background:#291324;border-color:#673052}
+.calendar-day.loss{background:#2c1019;border-color:#67283a}
+.calendar-day.today{outline:1px solid var(--pink);outline-offset:1px}
+.calendar-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px}
+.calendar-month{font:700 14px Manrope}
+.calendar-summary{font-size:11px;color:var(--muted);margin-bottom:12px}
+.screenshot-input{width:100%;padding:11px;border:1px dashed var(--line);border-radius:11px;background:#0c080d;color:var(--muted);font-size:11px}
+.screenshot-preview{display:none;width:100%;max-height:230px;object-fit:contain;border-radius:12px;border:1px solid var(--line);background:#070507;margin-top:9px}
+.screenshot-viewer-image{max-width:100%;max-height:75vh;object-fit:contain;border-radius:12px}
+.equity-chart{width:100%;height:auto;display:block;overflow:visible}
+.equity-gridline{stroke:var(--line);stroke-dasharray:4 6;stroke-width:1}
+.equity-label{fill:var(--muted);font:11px "DM Sans",sans-serif}
+.equity-area{fill:url(#equityFill)}
+.equity-line{fill:none;stroke:var(--pink);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.journal-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.journal-toolbar-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+@media(max-width:1100px){.filter-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:700px){.filter-grid{grid-template-columns:1fr 1fr}.filter-grid .filter-search{grid-column:1/-1}.calendar-grid{gap:4px}.calendar-day{min-height:58px;padding:6px 4px;border-radius:7px}.calendar-day .day-pnl{font-size:9px}.calendar-day .day-count{font-size:8px}.journal-toolbar{align-items:flex-start}.filter-control{font-size:10px;padding:9px 8px}}
+:root[data-theme="light"] .filter-control,:root[data-theme="light"] .screenshot-input{background:#fff;color:var(--text);border-color:var(--line)}
+:root[data-theme="light"] .calendar-day{background:#fff}
+:root[data-theme="light"] .calendar-day.profit{background:#faeaf2;border-color:#ecc2d7}
+:root[data-theme="light"] .calendar-day.loss{background:#fff0f2;border-color:#edc2ca}
+:root[data-theme="light"] .screenshot-preview{background:#fbf6f9}
+:root[data-theme="light"] .equity-gridline{stroke:#ead8e1}
+
 </style>
 </head>
 <body>
@@ -132,10 +169,17 @@
         <div class="field"><label for="strategy">STRATEGY</label><input id="strategy" placeholder="e.g. Breakout"></div>
         <div class="field"><label for="timeframe">TIMEFRAME</label><select id="timeframe"><option value="">Select timeframe</option><option>1m</option><option>3m</option><option>5m</option><option>15m</option><option>30m</option><option>1H</option><option>4H</option><option>Daily</option><option>Weekly</option></select></div>
         <div class="field full-row"><label for="notes">NOTES / LEARNING</label><textarea id="notes" rows="3" placeholder="Why did you take this trade? What did you learn?"></textarea></div>
+        <div class="field full-row"><label for="screenshotFile">TRADE SCREENSHOT (OPTIONAL · JPG, PNG OR WEBP · MAX 5 MB)</label><input class="screenshot-input" id="screenshotFile" type="file" accept="image/jpeg,image/png,image/webp"><img id="screenshotPreview" class="screenshot-preview" alt="Trade screenshot preview"><div class="card-sub">Screenshots are stored privately and only your account can access them.</div></div>
       </div>
       <div class="modal-actions"><button type="button" class="btn ghost" id="cancelModal">Cancel</button><button type="submit" class="btn primary" id="saveTradeBtn">Save trade</button></div>
       <div id="tradeMessage" class="message"></div>
     </form>
+  </div>
+</div>
+<div id="screenshotViewer" class="modal hidden">
+  <div class="modal-box" style="width:min(900px,100%);text-align:center">
+    <div class="modal-head"><h2>Trade screenshot</h2><button class="btn small ghost" id="closeScreenshotViewer" type="button">✕</button></div>
+    <img id="screenshotViewerImage" class="screenshot-viewer-image" alt="Saved trade screenshot">
   </div>
 </div>
 <script type="module">
@@ -161,6 +205,8 @@ let currentUser = null;
 let trades = [];
 let currentPage = 'dashboard';
 let editingId = null;
+let calendarMonth = new Date(new Date().getFullYear(),new Date().getMonth(),1);
+const journalFilterState = {search:'',market:'all',side:'all',status:'all',from:'',to:''};
 const money = (n) => new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',maximumFractionDigits:2}).format(Number(n)||0);
 const number = (n) => new Intl.NumberFormat('en-IN',{maximumFractionDigits:2}).format(Number(n)||0);
 const dateText = (d) => d ? new Date(d+'T00:00:00').toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'}) : '—';
@@ -197,6 +243,31 @@ function weeklyBars(){
  if(!closed().length)return '<div class="chart"><div class="chart-empty">Closed trade performance will appear here.</div></div>';
  return '<div class="chart">'+days.map(d=>'<div class="bar-wrap"><div class="bar-area"><div class="bar '+(d.value<0?'loss':'')+'" style="height:'+Math.max(3,Math.abs(d.value)/max*145)+'px" title="'+money(d.value)+'"></div></div><div class="bar-label">'+d.label+'</div></div>').join('')+'</div>';
 }
+function calendarMarkup(){
+ const year=calendarMonth.getFullYear(),month=calendarMonth.getMonth();
+ const monthStart=new Date(year,month,1),daysInMonth=new Date(year,month+1,0).getDate();
+ const offset=monthStart.getDay();
+ const byDate={};
+ trades.forEach(t=>{
+   if(!t.trade_date)return;
+   if(!byDate[t.trade_date])byDate[t.trade_date]={pnl:0,count:0,closed:0};
+   byDate[t.trade_date].count++;
+   const p=pnl(t);
+   if(p!==null){byDate[t.trade_date].pnl+=p;byDate[t.trade_date].closed++;}
+ });
+ const monthKey=year+'-'+String(month+1).padStart(2,'0');
+ const monthTrades=trades.filter(t=>t.trade_date&&t.trade_date.slice(0,7)===monthKey);
+ const monthPnl=monthTrades.reduce((s,t)=>s+(pnl(t)??0),0);
+ const cells=[];
+ for(let i=0;i<offset;i++)cells.push('<div class="calendar-day blank"></div>');
+ for(let day=1;day<=daysInMonth;day++){
+   const key=monthKey+'-'+String(day).padStart(2,'0');
+   const item=byDate[key],isToday=key===new Date().toISOString().slice(0,10);
+   const val=item?.pnl||0,cls=item?.closed?(val>0?'profit':val<0?'loss':''):'';
+   cells.push('<div class="calendar-day '+cls+(isToday?' today':'')+'" title="'+(item?item.count+' trade(s)':'No trades')+'"><span class="day-number">'+day+'</span><span class="day-pnl '+(item?.closed?pnlClass(val):'')+'">'+(item?.closed?money(val):'—')+'</span><span class="day-count">'+(item?.count?item.count+' trade'+(item.count>1?'s':''):'')+'</span></div>');
+ }
+ return '<section class="card"><div class="calendar-head"><div><div class="card-title">Monthly trading calendar</div><div class="card-sub">Daily realised P&L and trade activity</div></div><div class="journal-toolbar-actions"><button class="btn small" data-calendar-shift="-1" aria-label="Previous month">‹</button><strong class="calendar-month">'+monthStart.toLocaleDateString('en-IN',{month:'long',year:'numeric'})+'</strong><button class="btn small" data-calendar-shift="1" aria-label="Next month">›</button></div></div><div class="calendar-summary">Monthly realised P&L: <strong class="'+pnlClass(monthPnl)+'">'+money(monthPnl)+'</strong> · '+monthTrades.length+' trades</div><div class="calendar-grid">'+['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(d=>'<div class="calendar-weekday">'+d+'</div>').join('')+cells.join('')+'</div></section>';
+}
 function renderDashboard(){
  const cs=closed(),wins=cs.filter(t=>pnl(t)>0),losses=cs.filter(t=>pnl(t)<0),total=netPnl(),winRate=cs.length?wins.length/cs.length*100:0;
  const avg=wins.length?wins.reduce((s,t)=>s+pnl(t),0)/wins.length:0;
@@ -211,19 +282,52 @@ function renderDashboard(){
  '<section class="grid-main"><div class="card"><div class="card-head"><div><div class="card-title">P&L overview</div><div class="card-sub">Daily realised P&L · Last 7 days</div></div><span class="pill">INR</span></div>'+weeklyBars()+'</div>'+
  '<div class="card"><div class="card-head"><div><div class="card-title">Trading snapshot</div><div class="card-sub">Your current journal statistics</div></div></div>'+
  '<div class="risk-line"><span class="muted">Total trades</span><strong>'+trades.length+'</strong></div><div class="risk-line"><span class="muted">Closed trades</span><strong>'+cs.length+'</strong></div><div class="risk-line"><span class="muted">Average winning trade</span><strong class="positive">'+money(avg)+'</strong></div><div class="risk-line"><span class="muted">Total charges</span><strong>'+money(cs.reduce((s,t)=>s+Number(t.charges||0),0))+'</strong></div><div class="risk-line"><span class="muted">Losing trades</span><strong class="negative">'+losses.length+'</strong></div></div></section>'+
- '<section class="card"><div class="card-head"><div><div class="card-title">Recent trades</div><div class="card-sub">Latest activity in your journal</div></div><button class="btn small" data-goto="journal">View journal →</button></div>'+recentRows(trades)+'</section>';
+ '<section class="card"><div class="card-head"><div><div class="card-title">Recent trades</div><div class="card-sub">Latest activity in your journal</div></div><button class="btn small" data-goto="journal">View journal →</button></div>'+recentRows(trades)+'</section>'+calendarMarkup();
+}
+function getFilteredTrades(){
+ return trades.filter(t=>{
+  const q=journalFilterState.search.trim().toLowerCase();
+  if(q&&!([t.symbol,t.strategy,t.notes,t.market].join(' ').toLowerCase().includes(q)))return false;
+  if(journalFilterState.market!=='all'&&(t.market||'Equity')!==journalFilterState.market)return false;
+  if(journalFilterState.side!=='all'&&t.side!==journalFilterState.side)return false;
+  const p=pnl(t);
+  if(journalFilterState.status==='open'&&p!==null)return false;
+  if(journalFilterState.status==='closed'&&p===null)return false;
+  if(journalFilterState.status==='win'&&!(p>0))return false;
+  if(journalFilterState.status==='loss'&&!(p<0))return false;
+  if(journalFilterState.from&&t.trade_date<journalFilterState.from)return false;
+  if(journalFilterState.to&&t.trade_date>journalFilterState.to)return false;
+  return true;
+ }).sort((a,b)=>new Date(b.trade_date)-new Date(a.trade_date));
 }
 function renderJournal(){
- const sorted=trades.slice().sort((a,b)=>new Date(b.trade_date)-new Date(a.trade_date));
- $('pageContent').innerHTML='<section class="card"><div class="section-head"><div><div class="section-title">All trades</div><div class="section-note">'+trades.length+' records in your journal · P&L is calculated after charges</div></div><button class="btn primary" id="addTradeInline">＋ Add trade</button></div>'+
- (sorted.length?'<div class="table-wrap"><table><thead><tr><th>Date</th><th>Symbol</th><th>Side</th><th>Qty</th><th>Entry</th><th>Exit</th><th>Net P&L</th><th>Status</th><th>Actions</th></tr></thead><tbody>'+
- sorted.map(t=>{const p=pnl(t);return '<tr><td>'+dateText(t.trade_date)+'</td><td><strong>'+esc(t.symbol)+'</strong><div class="subline">'+esc(t.strategy||t.market||'')+'</div></td><td><span class="pill '+(t.side==='Short'?'short':'')+'">'+esc(t.side)+'</span></td><td>'+number(t.quantity)+'</td><td>'+money(t.entry_price)+'</td><td>'+(p===null?'—':money(t.exit_price))+'</td><td class="'+(p===null?'':pnlClass(p))+'"><strong>'+(p===null?'—':money(p))+'</strong></td><td><span class="pill '+(p===null?'open':'')+'">'+(p===null?'Open':'Closed')+'</span></td><td><button class="btn small" data-edit="'+t.id+'">'+(p===null?'Close / Edit':'Edit')+'</button> <button class="btn small danger" data-delete="'+t.id+'">Delete</button></td></tr>';}).join('')+'</tbody></table></div>':'<div class="empty"><strong>Your journal is ready</strong>No trades recorded yet. Add your first trade to see it here.</div>')+'</section>'+
+ const sorted=getFilteredTrades();
+ $('pageContent').innerHTML='<section class="card"><div class="journal-toolbar"><div><div class="section-title">All trades</div><div class="section-note">'+sorted.length+' shown · '+trades.length+' total records · P&L after charges</div></div><div class="journal-toolbar-actions"><button class="btn small" id="exportTrades">↓ Export CSV</button><button class="btn primary" id="addTradeInline">＋ Add trade</button></div></div><div class="filter-grid"><input class="filter-control filter-search" id="filterSearch" placeholder="Search symbol, strategy or notes" value="'+esc(journalFilterState.search)+'"><select class="filter-control" id="filterMarket"><option value="all">All markets</option>'+['Equity','Futures','Options','Commodity','Currency'].map(v=>'<option value="'+v+'" '+(journalFilterState.market===v?'selected':'')+'>'+v+'</option>').join('')+'</select><select class="filter-control" id="filterSide"><option value="all">Long & short</option><option value="Long" '+(journalFilterState.side==='Long'?'selected':'')+'>Long</option><option value="Short" '+(journalFilterState.side==='Short'?'selected':'')+'>Short</option></select><select class="filter-control" id="filterStatus"><option value="all">All outcomes</option><option value="open" '+(journalFilterState.status==='open'?'selected':'')+'>Open</option><option value="closed" '+(journalFilterState.status==='closed'?'selected':'')+'>Closed</option><option value="win" '+(journalFilterState.status==='win'?'selected':'')+'>Winning</option><option value="loss" '+(journalFilterState.status==='loss'?'selected':'')+'>Losing</option></select><input class="filter-control" id="filterFrom" type="date" aria-label="From date" value="'+journalFilterState.from+'"><input class="filter-control" id="filterTo" type="date" aria-label="To date" value="'+journalFilterState.to+'"></div>'+
+ (sorted.length?'<div class="table-wrap"><table><thead><tr><th>Date</th><th>Symbol</th><th>Side</th><th>Qty</th><th>Entry</th><th>Exit</th><th>Net P&L</th><th>Status</th><th>Screenshot</th><th>Actions</th></tr></thead><tbody>'+
+ sorted.map(t=>{const p=pnl(t);return '<tr><td>'+dateText(t.trade_date)+'</td><td><strong>'+esc(t.symbol)+'</strong><div class="subline">'+esc(t.strategy||t.market||'')+'</div></td><td><span class="pill '+(t.side==='Short'?'short':'')+'">'+esc(t.side)+'</span></td><td>'+number(t.quantity)+'</td><td>'+money(t.entry_price)+'</td><td>'+(p===null?'—':money(t.exit_price))+'</td><td class="'+(p===null?'':pnlClass(p))+'"><strong>'+(p===null?'—':money(p))+'</strong></td><td><span class="pill '+(p===null?'open':'')+'">'+(p===null?'Open':'Closed')+'</span></td><td>'+(t.screenshot_path?'<button class="btn small" data-view-shot="'+esc(t.screenshot_path)+'">View</button>':'—')+'</td><td><button class="btn small" data-edit="'+t.id+'">'+(p===null?'Close / Edit':'Edit')+'</button> <button class="btn small danger" data-delete="'+t.id+'">Delete</button></td></tr>';}).join('')+'</tbody></table></div>':'<div class="empty"><strong>Your journal is ready</strong>No trades recorded yet. Add your first trade to see it here.</div>')+'</section>'+
  '<section class="card"><div class="card-title">A useful journal habit</div><div class="card-sub" style="line-height:1.7;margin-top:8px">Record the reason for every entry, your planned stop loss, and one lesson after the trade closes. Consistent notes make your statistics more useful over time.</div></section>';
+}
+function equityCurveMarkup(){
+ const rows=closed().slice().sort((a,b)=>{
+   const dateDiff=new Date(a.trade_date)-new Date(b.trade_date);
+   return dateDiff||new Date(a.created_at||0)-new Date(b.created_at||0);
+ });
+ if(!rows.length)return '<section class="card"><div class="card-title">Equity curve</div><div class="empty">Close your first trade to start the realised equity curve.</div></section>';
+ let running=0;const points=rows.map(t=>{running+=pnl(t);return {date:t.trade_date,value:running};});
+ const values=points.map(p=>p.value),min=Math.min(0,...values),max=Math.max(0,...values);
+ const range=Math.max(1,max-min),left=48,right=700,top=18,bottom=184;
+ const coords=points.map((p,i)=>({x:left+(points.length===1?(right-left)/2:(right-left)*i/(points.length-1)),y:bottom-(p.value-min)/range*(bottom-top),value:p.value,date:p.date}));
+ const poly=coords.map(p=>p.x.toFixed(1)+','+p.y.toFixed(1)).join(' ');
+ const first=coords[0],last=coords[coords.length-1];
+ const area=first.x+','+bottom+' '+poly+' '+last.x+','+bottom;
+ const grid=[0,1,2,3].map(i=>{const y=top+(bottom-top)*i/3;const value=max-(max-min)*i/3;return '<line class="equity-gridline" x1="'+left+'" y1="'+y+'" x2="'+right+'" y2="'+y+'"/><text class="equity-label" x="4" y="'+(y+4)+'">'+money(value).replace('₹','')+'</text>';}).join('');
+ const dateStart=dateText(points[0].date),dateEnd=dateText(points[points.length-1].date);
+ return '<section class="card"><div class="card-head"><div><div class="card-title">Equity curve</div><div class="card-sub">Cumulative realised P&L · '+rows.length+' closed trades</div></div><span class="pill">INR</span></div><svg class="equity-chart" viewBox="0 0 720 220" role="img" aria-label="Cumulative realised profit and loss over time"><defs><linearGradient id="equityFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stop-color="#ff4fa3" stop-opacity=".28"/><stop offset="100%" stop-color="#ff4fa3" stop-opacity="0"/></linearGradient></defs>'+grid+'<polygon class="equity-area" points="'+area+'"/><polyline class="equity-line" points="'+poly+'"/>'+coords.map((p,i)=>'<circle cx="'+p.x+'" cy="'+p.y+'" r="'+(i===coords.length-1?4:2.4)+'" fill="#ff4fa3"><title>'+dateText(p.date)+': '+money(p.value)+'</title></circle>').join('')+'<text class="equity-label" x="'+left+'" y="210">'+dateStart+'</text><text class="equity-label" x="'+right+'" y="210" text-anchor="end">'+dateEnd+'</text></svg><div class="section-note">Ending realised P&L: <strong class="'+pnlClass(running)+'">'+money(running)+'</strong></div></section>';
 }
 function renderAnalytics(){
  const cs=closed(),wins=cs.filter(t=>pnl(t)>0),losses=cs.filter(t=>pnl(t)<0),winSum=wins.reduce((s,t)=>s+pnl(t),0),lossSum=Math.abs(losses.reduce((s,t)=>s+pnl(t),0)),avgWin=wins.length?winSum/wins.length:0,avgLoss=losses.length?lossSum/losses.length:0,profitFactor=lossSum?winSum/lossSum:(winSum?Infinity:0),expectancy=cs.length?netPnl()/cs.length:0;
  const byMarket={};cs.forEach(t=>{const key=t.market||'Equity';byMarket[key]=(byMarket[key]||0)+pnl(t);});
- $('pageContent').innerHTML='<section class="analytics-grid">'+
+ $('pageContent').innerHTML=equityCurveMarkup()+'<section class="analytics-grid">'+
  '<div class="mini-card"><div class="mini-label">Profit factor</div><div class="mini-value">'+(profitFactor===Infinity?'∞':number(profitFactor))+'</div></div>'+
  '<div class="mini-card"><div class="mini-label">Average P&L / trade</div><div class="mini-value '+pnlClass(expectancy)+'">'+money(expectancy)+'</div></div>'+
  '<div class="mini-card"><div class="mini-label">Average win</div><div class="mini-value positive">'+money(avgWin)+'</div></div>'+
@@ -243,19 +347,42 @@ function renderPage(){
 function openModal(trade=null){
  editingId=trade?trade.id:null;$('modalTitle').textContent=trade?'Edit trade':'Add a trade';$('saveTradeBtn').textContent=trade?'Update trade':'Save trade';$('tradeForm').reset();
  $('tradeDate').value=trade?.trade_date||new Date().toISOString().slice(0,10);
+ $('screenshotFile').value='';$('screenshotPreview').style.display='none';$('screenshotPreview').removeAttribute('src');
+ if(trade?.screenshot_path)loadScreenshotPreview(trade.screenshot_path);
  $('symbol').value=trade?.symbol||'';$('side').value=trade?.side||'Long';$('market').value=trade?.market||'Equity';$('quantity').value=trade?.quantity??'';$('entryPrice').value=trade?.entry_price??'';$('exitPrice').value=trade?.exit_price??'';$('charges').value=trade?.charges??0;$('stopLoss').value=trade?.stop_loss??'';$('targetPrice').value=trade?.target_price??'';$('strategy').value=trade?.strategy||'';$('timeframe').value=trade?.timeframe||'';$('notes').value=trade?.notes||'';
  setMessage($('tradeMessage'),'');$('tradeModal').classList.remove('hidden');
+}
+async function loadScreenshotPreview(path){
+ const {data,error}=await db.storage.from('trade-screenshots').createSignedUrl(path,3600);
+ if(!error&&data?.signedUrl){$('screenshotPreview').src=data.signedUrl;$('screenshotPreview').style.display='block';}
 }
 function closeModal(){$('tradeModal').classList.add('hidden');editingId=null;}
 function val(id){const v=$(id).value.trim();return v===''?null:v;}
 async function saveTrade(e){
- e.preventDefault();const button=$('saveTradeBtn');button.disabled=true;button.textContent='Saving…';
+ e.preventDefault();
+ const button=$('saveTradeBtn');button.disabled=true;button.textContent='Saving…';
+ const file=$('screenshotFile').files?.[0]||null;
+ if(file&&(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>5*1024*1024)){
+   setMessage($('tradeMessage'),'Choose a JPG, PNG or WEBP image smaller than 5 MB.',true);
+   button.disabled=false;button.textContent=editingId?'Update trade':'Save trade';return;
+ }
  const payload={symbol:$('symbol').value.trim().toUpperCase(),trade_date:$('tradeDate').value,side:$('side').value,market:$('market').value,quantity:Number($('quantity').value),entry_price:Number($('entryPrice').value),exit_price:val('exitPrice')===null?null:Number(val('exitPrice')),charges:Number($('charges').value||0),stop_loss:val('stopLoss')===null?null:Number(val('stopLoss')),target_price:val('targetPrice')===null?null:Number(val('targetPrice')),strategy:$('strategy').value.trim(),timeframe:$('timeframe').value,notes:$('notes').value.trim()};
  let result;
- if(editingId)result=await db.from('trades').update(payload).eq('id',editingId).select().single();
+ const wasEditing=Boolean(editingId);
+ if(wasEditing)result=await db.from('trades').update(payload).eq('id',editingId).eq('user_id',currentUser.id).select().single();
  else result=await db.from('trades').insert({...payload,user_id:currentUser.id}).select().single();
- button.disabled=false;button.textContent=editingId?'Update trade':'Save trade';
- if(result.error){setMessage($('tradeMessage'),result.error.message,true);return;}
+ if(result.error){setMessage($('tradeMessage'),result.error.message,true);button.disabled=false;button.textContent=wasEditing?'Update trade':'Save trade';return;}
+ const saved=result.data;
+ if(file){
+   const ext=file.type==='image/png'?'png':file.type==='image/webp'?'webp':'jpg';
+   const path=currentUser.id+'/'+saved.id+'/'+Date.now()+'.'+ext;
+   const {error:uploadError}=await db.storage.from('trade-screenshots').upload(path,file,{contentType:file.type,cacheControl:'3600',upsert:false});
+   if(uploadError){setMessage($('tradeMessage'),'Trade saved, but screenshot upload failed: '+uploadError.message,true);button.disabled=false;button.textContent=wasEditing?'Update trade':'Save trade';await loadTrades();return;}
+   const {error:pathError}=await db.from('trades').update({screenshot_path:path}).eq('id',saved.id).eq('user_id',currentUser.id);
+   if(pathError){await db.storage.from('trade-screenshots').remove([path]);setMessage($('tradeMessage'),'Trade saved, but could not attach screenshot: '+pathError.message,true);button.disabled=false;button.textContent=wasEditing?'Update trade':'Save trade';await loadTrades();return;}
+   if(saved.screenshot_path)await db.storage.from('trade-screenshots').remove([saved.screenshot_path]);
+ }
+ button.disabled=false;button.textContent=wasEditing?'Update trade':'Save trade';
  closeModal();await loadTrades();
 }
 async function deleteTrade(id){
@@ -280,13 +407,44 @@ $('themeToggle').addEventListener('click',()=>applyTheme(currentTheme==='dark'?'
 applyTheme(currentTheme);
 document.querySelectorAll('.nav button').forEach(b=>b.addEventListener('click',()=>{currentPage=b.dataset.page;renderPage();}));
 $('addTradeTop').addEventListener('click',()=>openModal());$('closeModal').addEventListener('click',closeModal);$('cancelModal').addEventListener('click',closeModal);$('tradeForm').addEventListener('submit',saveTrade);
-$('pageContent').addEventListener('click',e=>{
+$('screenshotFile').addEventListener('change',()=>{
+ const f=$('screenshotFile').files?.[0];
+ if(!f){$('screenshotPreview').style.display='none';return;}
+ if(!['image/jpeg','image/png','image/webp'].includes(f.type)||f.size>5*1024*1024){setMessage($('tradeMessage'),'Choose a JPG, PNG or WEBP image smaller than 5 MB.',true);$('screenshotFile').value='';return;}
+ const preview=$('screenshotPreview');preview.src=URL.createObjectURL(f);preview.style.display='block';setMessage($('tradeMessage'),'Screenshot ready to upload.');
+});
+$('closeScreenshotViewer').addEventListener('click',()=>{$('screenshotViewer').classList.add('hidden');$('screenshotViewerImage').removeAttribute('src');});
+function exportTradesCsv(){
+ const rows=getFilteredTrades();
+ const columns=['trade_date','symbol','side','market','quantity','entry_price','exit_price','charges','net_pnl','stop_loss','target_price','strategy','timeframe','notes','screenshot_path'];
+ const quote=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+ const csv=[columns.join(','),...rows.map(t=>columns.map(c=>quote(c==='net_pnl'?pnl(t):t[c])).join(','))].join('\r\n');
+ const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'});
+ const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='the-trading-yogis-trades-'+new Date().toISOString().slice(0,10)+'.csv';document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
+}
+$('pageContent').addEventListener('input',e=>{
+ if(e.target.id==='filterSearch'){journalFilterState.search=e.target.value;renderJournal();const search=$('filterSearch');search.focus();search.setSelectionRange(search.value.length,search.value.length);}
+});
+$('pageContent').addEventListener('change',e=>{
+ const keys={filterMarket:'market',filterSide:'side',filterStatus:'status',filterFrom:'from',filterTo:'to'};
+ if(keys[e.target.id]){journalFilterState[keys[e.target.id]]=e.target.value;renderJournal();}
+});
+$('pageContent').addEventListener('click',async e=>{
+ if(e.target.closest('#exportTrades')){exportTradesCsv();return;}
+ const shift=e.target.closest('[data-calendar-shift]');
+ if(shift){calendarMonth.setMonth(calendarMonth.getMonth()+Number(shift.dataset.calendarShift));renderDashboard();return;}
+ const shot=e.target.closest('[data-view-shot]');
+ if(shot){
+   const {data,error}=await db.storage.from('trade-screenshots').createSignedUrl(shot.dataset.viewShot,3600);
+   if(error){alert('Could not open screenshot: '+error.message);return;}
+   $('screenshotViewerImage').src=data.signedUrl;$('screenshotViewer').classList.remove('hidden');return;
+ }
  const go=e.target.closest('[data-goto]');if(go){currentPage=go.dataset.goto;renderPage();return;}
  if(e.target.closest('#addTradeInline')){openModal();return;}
  const edit=e.target.closest('[data-edit]');if(edit){const t=trades.find(x=>x.id===edit.dataset.edit);if(t)openModal(t);return;}
  const del=e.target.closest('[data-delete]');if(del)deleteTrade(del.dataset.delete);
 });
-document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal();});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeModal();$('screenshotViewer').classList.add('hidden');}});
 db.auth.getSession().then(({data})=>{if(data.session?.user)showApp(data.session.user);});
 db.auth.onAuthStateChange((_event,session)=>{if(session?.user&&!currentUser)showApp(session.user);else if(!session)showAuth();});
 </script>
