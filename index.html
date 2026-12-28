@@ -275,6 +275,9 @@ let trades = [];
 let kiteStatus = null;
 let kiteData = null;
 let kiteNotice = '';
+let kiteAutoRefreshTimer = null;
+let kiteRefreshInFlight = false;
+let kiteLastUpdatedAt = null;
 let currentPage = 'dashboard';
 let editingId = null;
 let calendarMonth = new Date(new Date().getFullYear(),new Date().getMonth(),1);
@@ -527,10 +530,24 @@ function renderZerodha(){
   '<div id="kiteSnapshot"></div>';
  refreshKiteStatus();
 }
+function stopKiteAutoRefresh(){
+ if(kiteAutoRefreshTimer){window.clearInterval(kiteAutoRefreshTimer);kiteAutoRefreshTimer=null;}
+}
+function startKiteAutoRefresh(){
+ stopKiteAutoRefresh();
+ if(currentPage!=='zerodha'||!kiteStatus?.activeToday)return;
+ kiteAutoRefreshTimer=window.setInterval(()=>{
+  if(document.visibilityState==='visible'&&currentPage==='zerodha')refreshZerodhaData(true);
+ },15000);
+}
 async function refreshKiteStatus(){
+ stopKiteAutoRefresh();
  try{kiteStatus=await kiteCall('status');}
  catch(error){kiteStatus={error:error.message};}
- if(currentPage==='zerodha')renderZerodhaUI();
+ if(currentPage==='zerodha'){
+  if(kiteStatus?.activeToday)await refreshZerodhaData(true);
+  else renderZerodhaUI();
+ }
 }
 function renderZerodhaUI(){
  const panel=$('kiteStatusPanel'),snapshot=$('kiteSnapshot'),notice=$('kiteNotice');
@@ -550,11 +567,11 @@ function renderZerodhaUI(){
  const title=!connected?'Not connected':active?'Connected to Zerodha':'Connection saved — daily login required';
  const copy=!connected?'Connect your Kite account to view holdings, positions, orders and executed trades.':active?'Account: '+esc(kiteStatus.userName||kiteStatus.userId||'Zerodha user')+' · Session active for today.':'Last login: '+esc(kiteStatus.loginDate||'—')+'. Kite access tokens expire daily; reconnect to refresh account access.';
  panel.innerHTML='<span class="broker-dot '+(active?'online':'')+'"></span><div><div class="broker-status-title">'+title+'</div><div class="broker-status-copy">'+copy+'</div></div><div class="broker-actions">'+
-  (active?'<button class="btn primary small" id="refreshKiteData" type="button">Refresh account data</button>':'<button class="btn primary small" id="connectZerodha" type="button">'+(connected?'Reconnect Zerodha':'Connect Zerodha')+'</button>')+
+  (active?'<button class="btn primary small" id="refreshKiteData" type="button">Update now</button>':'<button class="btn primary small" id="connectZerodha" type="button">'+(connected?'Reconnect Zerodha':'Connect Zerodha')+'</button>')+
   (connected?'<button class="btn ghost small" id="disconnectZerodha" type="button">Disconnect</button>':'')+'</div>';
- if(!active){snapshot.innerHTML='';return;}
+ if(!active){stopKiteAutoRefresh();snapshot.innerHTML='';return;}
  if(!kiteData){
-  snapshot.innerHTML='<section class="card"><div class="card-title">Your broker account</div><div class="card-sub" style="margin-top:6px">Connect is active. Select Refresh account data to load the latest available account snapshot.</div></section>';
+  snapshot.innerHTML='<section class="card"><div class="card-title">Your broker account</div><div class="card-sub" style="margin-top:6px">Loading the latest account snapshot…</div></section>';
   return;
  }
  const holdings=Array.isArray(kiteData.holdings)?kiteData.holdings:[];
@@ -571,22 +588,38 @@ function renderZerodhaUI(){
  const holdingTable=brokerTable(holdings,['SYMBOL','QTY','AVG PRICE','LAST PRICE','P&L'],h=>'<tr><td><b>'+esc(h.tradingsymbol)+'</b></td><td>'+number(h.quantity)+'</td><td>'+money(h.average_price)+'</td><td>'+money(h.last_price)+'</td><td>'+money(h.pnl)+'</td></tr>','No holdings returned by Zerodha.');
  const positionTable=brokerTable(openPositions,['SYMBOL','PRODUCT','QTY','AVG PRICE','P&L'],p=>'<tr><td><b>'+esc(p.tradingsymbol||'—')+'</b></td><td>'+esc(p.product||'—')+'</td><td>'+number(p.quantity)+'</td><td>'+money(p.average_price)+'</td><td>'+money(p.pnl)+'</td></tr>','No open positions right now.');
  const executionTable=brokerTable(executions.slice(0,10),['TIME','SYMBOL','SIDE','QTY','AVG PRICE'],t=>'<tr><td>'+esc(t.fill_timestamp||'—')+'</td><td><b>'+esc(t.tradingsymbol||'—')+'</b></td><td>'+esc(t.transaction_type||'—')+'</td><td>'+number(t.quantity)+'</td><td>'+money(t.average_price)+'</td></tr>','No executed trades returned for this session.');
- snapshot.innerHTML=stats+
+ snapshot.innerHTML='<section class="broker-notice">Auto-refresh is on: latest account snapshot is checked every 15 seconds while this page is open. '+(kiteLastUpdatedAt?'Last updated '+esc(kiteLastUpdatedAt.toLocaleTimeString('en-IN'))+'.':'Waiting for first update.')+' This is periodic API refresh, not tick-by-tick live market data.</section>'+
+  stats+
   '<section class="card"><div class="card-head"><div><div class="card-title">Holdings</div><div class="card-sub">Broker portfolio snapshot</div></div></div>'+holdingTable+'</section>'+
   '<section class="card"><div class="card-head"><div><div class="card-title">Open positions</div><div class="card-sub">Net positions currently returned by Zerodha</div></div></div>'+positionTable+'</section>'+
   '<section class="card"><div class="card-head"><div><div class="card-title">Recent executions</div><div class="card-sub">Latest 10 trade fills returned by Kite</div></div></div>'+executionTable+'</section>'+
   '<section class="card"><div class="card-title">Account profile</div><div class="card-sub" style="margin-top:7px">'+esc(profile.user_name||kiteStatus.userName||'Zerodha account')+' · '+esc(profile.email||'')+' · '+esc(profile.user_id||kiteStatus.userId||'')+'</div></section>';
+ startKiteAutoRefresh();
 }
 async function connectZerodha(){
  const button=$('connectZerodha');if(button){button.disabled=true;button.textContent='Opening Zerodha…';}
  try{const result=await kiteCall('login');window.location.assign(result.loginUrl);}
  catch(error){kiteNotice=error.message;renderZerodhaUI();}
 }
-async function refreshZerodhaData(){
- const button=$('refreshKiteData');if(button){button.disabled=true;button.textContent='Loading…';}
- try{kiteData=await kiteCall('data');kiteNotice='Account snapshot refreshed.';}
- catch(error){kiteData=null;kiteNotice=error.message;}
- renderZerodhaUI();
+async function refreshZerodhaData(silent=false){
+ if(kiteRefreshInFlight||currentPage!=='zerodha')return;
+ kiteRefreshInFlight=true;
+ const button=$('refreshKiteData');
+ if(button&&!silent){button.disabled=true;button.textContent='Updating…';}
+ try{
+  kiteData=await kiteCall('data');
+  kiteLastUpdatedAt=new Date();
+  if(!silent)kiteNotice='Account snapshot updated.';
+ }
+ catch(error){
+  kiteNotice=error.message;
+  if(/expired|reconnect|sign in/i.test(error.message))kiteStatus={...kiteStatus,activeToday:false};
+ }
+ finally{
+  kiteRefreshInFlight=false;
+  renderZerodhaUI();
+  if(button&&!silent){button.disabled=false;button.textContent='Update now';}
+ }
 }
 async function disconnectZerodha(){
  if(!confirm('Disconnect your Zerodha account from The Trading Yogis?'))return;
@@ -597,6 +630,7 @@ async function disconnectZerodha(){
 }
 
 function renderPage(){
+ if(currentPage!=='zerodha')stopKiteAutoRefresh();
  document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===currentPage));
  const map={dashboard:['YOUR PERFORMANCE, AT A GLANCE','Trading dashboard'],charts:['INDIAN MARKET CHARTS','Live charts'],zerodha:['BROKER CONNECTION','Zerodha account'],journal:['REVIEW EVERY TRADE','Trade journal'],analytics:['UNDERSTAND YOUR EDGE','Analytics']};
  $('pageEyebrow').textContent=map[currentPage][0];$('pageTitle').textContent=map[currentPage][1];
@@ -704,6 +738,9 @@ function exportTradesCsv(){
  const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'});
  const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='the-trading-yogis-trades-'+new Date().toISOString().slice(0,10)+'.csv';document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
 }
+document.addEventListener('visibilitychange',()=>{
+ if(document.visibilityState==='visible'&&currentPage==='zerodha'&&kiteStatus?.activeToday)refreshZerodhaData(true);
+});
 $('pageContent').addEventListener('input',e=>{
  if(e.target.id==='filterSearch'){journalFilterState.search=e.target.value;renderJournal();const search=$('filterSearch');search.focus();search.setSelectionRange(search.value.length,search.value.length);}
 });
