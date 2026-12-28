@@ -192,6 +192,8 @@
 .coach-result-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
 .coach-focus{width:100%;min-height:84px;resize:vertical;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);color:var(--text);font-size:12px}
 .coach-focus::placeholder{color:var(--muted)}
+.coach-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.coach-tag{font-size:10px;color:var(--pink-soft);font-weight:700;letter-spacing:.5px}
 @media(max-width:760px){.coach-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
 :root[data-theme="light"] .coach-mark{background:#fbe3ef;color:#bd1e68;border-color:#f0c5d9}
 </style>
@@ -293,7 +295,7 @@ let kiteRefreshInFlight = false;
 let kiteLastUpdatedAt = null;
 let coachResult = null;
 let coachMessage = '';
-let coachLoading = false;
+let coachFocusQuestion = '';
 let currentPage = 'dashboard';
 let editingId = null;
 let calendarMonth = new Date(new Date().getFullYear(),new Date().getMonth(),1);
@@ -696,70 +698,216 @@ async function disconnectZerodha(){
  renderZerodhaUI();
 }
 
+function buildCoachReview(focusQuestion=''){
+ const all=closed().slice().sort((a,b)=>String(a.trade_date||'').localeCompare(String(b.trade_date||''))||String(a.created_at||'').localeCompare(String(b.created_at||'')));
+ const count=all.length;
+ const wins=all.filter(t=>pnl(t)>0),losses=all.filter(t=>pnl(t)<0),breakeven=all.filter(t=>pnl(t)===0);
+ const grossProfit=wins.reduce((s,t)=>s+pnl(t),0);
+ const grossLoss=Math.abs(losses.reduce((s,t)=>s+pnl(t),0));
+ const net=grossProfit-grossLoss;
+ const avgWin=wins.length?grossProfit/wins.length:null;
+ const avgLoss=losses.length?grossLoss/losses.length:null;
+ const avgTrade=count?net/count:null;
+ const winRate=count?wins.length/count*100:0;
+ const profitFactor=grossLoss>0?grossProfit/grossLoss:(grossProfit>0?null:0);
+ const totalCharges=all.reduce((s,t)=>s+Number(t.charges||0),0);
+ const withStop=all.filter(t=>Number(t.stop_loss)>0).length;
+ const withTarget=all.filter(t=>Number(t.target_price)>0).length;
+ const withNotes=all.filter(t=>String(t.notes||'').trim().length>0).length;
+ const withStrategy=all.filter(t=>String(t.strategy||'').trim().length>0).length;
+ const withTimeframe=all.filter(t=>String(t.timeframe||'').trim().length>0).length;
+ let lossStreak=0,maxLossStreak=0,running=0,peak=0,maxDrawdown=0;
+ all.forEach(t=>{
+  const value=pnl(t);
+  running+=value;
+  peak=Math.max(peak,running);
+  maxDrawdown=Math.max(maxDrawdown,peak-running);
+  if(value<0){lossStreak++;maxLossStreak=Math.max(maxLossStreak,lossStreak);}
+  else if(value>0)lossStreak=0;
+ });
+ const groupBy=(field)=>{
+  const map=new Map();
+  all.forEach(t=>{
+   const key=String(t[field]||'').trim()||'Not recorded';
+   if(key==='Not recorded')return;
+   const item=map.get(key)||{name:key,count:0,wins:0,net:0};
+   item.count++;if(pnl(t)>0)item.wins++;item.net+=pnl(t);map.set(key,item);
+  });
+  return [...map.values()].sort((a,b)=>b.count-a.count||b.net-a.net);
+ };
+ const strategies=groupBy('strategy');
+ const timeframes=groupBy('timeframe');
+ const pct=(n)=>count?Math.round(n/count*100):0;
+ const sampleLabel=count<5?'Very small sample — low confidence':count<10?'Small sample — low confidence':count<30?'Developing sample — patterns are provisional':'Larger journal sample — still review context';
+ const strengths=[],issues=[],rules=[];
+ if(net>0)strengths.push('Journal ka total net P&L positive hai: '+money(net)+'. Is result ko repeatable edge samajhne se pehle sample size aur risk consistency check karo.');
+ if(profitFactor!==null&&profitFactor>=1.2)strengths.push('Profit factor '+number(profitFactor)+' hai, yani recorded gross profit gross loss se bada hai.');
+ if(avgWin!==null&&avgLoss!==null&&avgWin>avgLoss)strengths.push('Average winning trade ('+money(avgWin)+') average losing trade ('+money(avgLoss)+') se bada hai.');
+ if(withStop>0)strengths.push(withStop+' / '+count+' closed trades mein planned stop-loss record hai ('+pct(withStop)+'%). Yeh planning documentation ka positive sign hai; isse stop actually follow hua tha, yeh prove nahi hota.');
+ if(withNotes>0)strengths.push(withNotes+' / '+count+' trades mein notes saved hain. Notes review karke entry aur exit decisions ko samajhna possible hoga.');
+ if(strengths.length===0)strengths.push('Abhi koi strong repeatable strength confidently prove nahi hoti. Sample aur journal details badhne par yeh clearer hoga.');
+ if(net<0)issues.push('Net P&L '+money(net)+' hai. Is sample mein total losing impact winning impact se zyada raha.');
+ if(profitFactor!==null&&profitFactor>0&&profitFactor<1)issues.push('Profit factor '+number(profitFactor)+' hai, yani gross losses gross profits se bade hain.');
+ if(avgWin!==null&&avgLoss!==null&&avgLoss>avgWin)issues.push('Average loss ('+money(avgLoss)+') average win ('+money(avgWin)+') se bada hai. Kuch bade losses total result ko hurt kar sakte hain.');
+ if(withStop<count)issues.push((count-withStop)+' / '+count+' closed trades mein stop-loss record nahi hai ('+(100-pct(withStop))+'%). Planned risk ka review incomplete hai.');
+ if(withNotes<count)issues.push((count-withNotes)+' / '+count+' trades mein notes missing hain. Is wajah se mistake ka reason identify karna mushkil hai.');
+ if(withStrategy<count)issues.push((count-withStrategy)+' / '+count+' trades mein strategy name missing hai; strategy-wise comparison adhura rahega.');
+ if(maxLossStreak>=3)issues.push('Maximum losing streak '+maxLossStreak+' trades rahi. Loss ke baad break aur rule-check process define karna useful ho sakta hai.');
+ if(totalCharges>0&&grossProfit>0&&totalCharges/grossProfit>=0.15)issues.push('Recorded charges '+money(totalCharges)+' hain, jo gross profit ka '+number(totalCharges/grossProfit*100)+'% hai. Net result dekhte waqt charges ko ignore mat karo.');
+ if(issues.length===0)issues.push('Is sample mein koi clear repeated risk flag nahi mila. Iska matlab risk zero nahi hai; journal quality aur larger sample continue rakho.');
+ if(pct(withStop)<80)rules.push('Har entry se pehle planned stop-loss aur per-trade risk journal mein record karo. Exit ke baad check karo ki plan follow hua ya nahi.');
+ if(avgLoss!==null&&avgWin!==null&&avgLoss>avgWin)rules.push('Agli 5–10 trades mein loss ko pre-defined risk limit ke andar rakhne par focus karo; average loss ko average win se bada hone ke reasons note karo.');
+ if(maxLossStreak>=3)rules.push('Consecutive losses ke baad next trade se pehle short pause aur setup checklist use karo; checklist fail ho to trade skip karo.');
+ if(pct(withNotes)<70)rules.push('Har trade ke liye entry reason, exit reason aur rule-followed (yes/no) ka ek short note likho.');
+ if(profitFactor!==null&&profitFactor<1)rules.push('Agli 5–10 trades mein sirf apne written setup rules follow karo; har losing trade ko rule-followed ya rule-broken tag karo.');
+ if(rules.length<3)rules.push('Trade lene se pehle entry, stop-loss, target aur quantity plan likho; trade close hone ke baad actual result aur charges compare karo.');
+ if(rules.length<3)rules.push('Ek time par ek hi strategy/timeframe ka result track karo; 5–10 observations se pehle strategy ko best ya worst declare mat karo.');
+ if(rules.length<3)rules.push('Har week winners aur losers ko side-by-side review karo aur sirf ek process improvement test karo.');
+ const strategyLines=strategies.length?strategies.slice(0,8).map(s=>'• '+s.name+': '+s.count+' trades, win rate '+number(s.wins/s.count*100)+'%, net '+money(s.net)+(s.count<3?' (bahut chhota sample)':'')):['• Strategy field recorded nahi hai.'];
+ const timeframeLines=timeframes.length?timeframes.slice(0,6).map(s=>'• '+s.name+': '+s.count+' trades, net '+money(s.net)):['• Timeframe field recorded nahi hai.'];
+ const analysis=[
+  'THE TRADING YOGIS — FREE JOURNAL REVIEW',
+  'Generated: '+new Date().toLocaleString('en-IN'),
+  'Sample quality: '+sampleLabel,
+  '',
+  '1) OVERALL SNAPSHOT',
+  '• Completed manual trades: '+count+' (wins '+wins.length+', losses '+losses.length+', breakeven '+breakeven.length+')',
+  '• Win rate: '+number(winRate)+'%',
+  '• Net P&L after recorded charges: '+money(net),
+  '• Profit factor: '+(profitFactor===null?'No losing trades in this sample':number(profitFactor)),
+  '• Average win: '+(avgWin===null?'—':money(avgWin))+' | Average loss: '+(avgLoss===null?'—':money(avgLoss)),
+  '• Average P&L per closed trade: '+money(avgTrade),
+  '• Maximum recorded losing streak: '+maxLossStreak,
+  '• Maximum peak-to-trough drawdown in this trade sequence: '+money(maxDrawdown),
+  '',
+  '2) WHAT LOOKS POSITIVE',
+  ...strengths.map(x=>'• '+x),
+  '',
+  '3) POSSIBLE ISSUES / RISKS',
+  ...issues.map(x=>'• '+x),
+  '',
+  '4) STRATEGY PATTERNS (DESCRIPTIVE ONLY)',
+  ...strategyLines,
+  '',
+  '5) TIMEFRAME PATTERNS (DESCRIPTIVE ONLY)',
+  ...timeframeLines,
+  '',
+  '6) THREE RULES TO TEST IN THE NEXT 5–10 TRADES',
+  ...rules.slice(0,3).map((x,i)=>(i+1)+'. '+x),
+  '',
+  '7) JOURNAL COMPLETENESS',
+  '• Stop-loss recorded: '+withStop+'/'+count+' ('+pct(withStop)+'%)',
+  '• Target recorded: '+withTarget+'/'+count+' ('+pct(withTarget)+'%)',
+  '• Strategy recorded: '+withStrategy+'/'+count+' ('+pct(withStrategy)+'%)',
+  '• Timeframe recorded: '+withTimeframe+'/'+count+' ('+pct(withTimeframe)+'%)',
+  '• Notes recorded: '+withNotes+'/'+count+' ('+pct(withNotes)+'%)',
+  '• Total recorded charges: '+money(totalCharges),
+  '• Zerodha imported executions saved: '+kiteFills.length+' (individual fills are not paired trades and were NOT used for win rate or realised P&L).',
+  '',
+  'Important: This is a rule-based summary of the fields saved in the journal, not an AI opinion. Planned stop-loss values do not prove actual stop execution. Historical results are not predictions.'
+ ].join('\n');
+ const metricPayload={
+  closedTrades:count,wins:wins.length,losses:losses.length,breakeven:breakeven.length,
+  winRatePercent:Number(winRate.toFixed(2)),netPnl:Number(net.toFixed(2)),
+  profitFactor:profitFactor===null?'No losing trades in sample':Number(profitFactor.toFixed(2)),
+  averageWin:avgWin===null?null:Number(avgWin.toFixed(2)),
+  averageLoss:avgLoss===null?null:Number(avgLoss.toFixed(2)),
+  averageTrade:avgTrade===null?null:Number(avgTrade.toFixed(2)),
+  maximumLosingStreak:maxLossStreak,maximumDrawdown:Number(maxDrawdown.toFixed(2)),
+  stopLossRecorded:withStop,targetRecorded:withTarget,strategyRecorded:withStrategy,
+  timeframeRecorded:withTimeframe,notesRecorded:withNotes,totalCharges:Number(totalCharges.toFixed(2))
+ };
+ const detailedRecords=all.slice(-100).map(t=>({
+  date:t.trade_date,symbol:t.symbol,side:t.side,market:t.market,quantity:Number(t.quantity||0),
+  entry:Number(t.entry_price||0),exit:Number(t.exit_price||0),charges:Number(t.charges||0),
+  stopLoss:t.stop_loss==null?null:Number(t.stop_loss),target:t.target_price==null?null:Number(t.target_price),
+  strategy:t.strategy||null,timeframe:t.timeframe||null,notes:String(t.notes||'').slice(0,240),
+  netPnl:Number(pnl(t).toFixed(2))
+ }));
+ const payload={
+  metrics:metricPayload,
+  records:detailedRecords,
+  note:'Detailed records include the latest '+detailedRecords.length+' closed trades out of '+count+' total. Zerodha fills are individual executions and are not paired into complete trades.'
+ };
+ const chatgptPrompt=[
+  'Act as my educational trading-journal coach. Analyse the journal data below in simple Roman Hinglish.',
+  'Separate facts from assumptions. Use exact data examples. Do not invent emotions, entry reasons, stop-loss execution, or missing market context.',
+  'Identify what I am doing right, repeated mistakes or risks, strategy/timeframe observations, risk-management gaps, and 3 practical rules for my next 5–10 trades.',
+  'If the sample is under 10 closed trades, clearly mark confidence as low. Do not give stock tips, buy/sell calls, predictions, price targets, or promises.',
+  'Do not treat individual Zerodha execution fills as complete trades or calculate wins/losses from them.',
+  'My focus question: '+(focusQuestion||'Review my overall trading habits and identify my strongest habits and biggest process mistakes.'),
+  'Here is my locally generated journal summary and trade data:',
+  JSON.stringify(payload,null,2),
+  'Please explain where evidence is insufficient and tell me exactly what I should record better.'
+ ].join('\n\n');
+ return {analysis:analysis,chatgptPrompt:chatgptPrompt,generatedAt:new Date().toISOString(),metrics:metricPayload};
+}
 function renderCoach(){
  const completed=closed();
  const wins=completed.filter(t=>pnl(t)>0);
  const winRate=completed.length?wins.length/completed.length*100:0;
- const disabled=completed.length===0||coachLoading;
- const output=coachResult?'<section class="card"><div class="coach-result-head"><div><div class="card-title">Your journal review</div><div class="card-sub">Generated '+esc(new Date(coachResult.generatedAt).toLocaleString('en-IN'))+' · '+esc(coachResult.provider||'AI')+'</div></div><span class="pill">AI REVIEW</span></div><div id="coachAnalysis" class="coach-output" style="margin-top:15px"></div></section>':'';
+ const disabled=completed.length===0;
+ const output=coachResult?
+  '<section class="card"><div class="coach-result-head"><div><div class="card-title">Your free journal review</div><div class="card-sub">Generated '+esc(new Date(coachResult.generatedAt).toLocaleString('en-IN'))+' · All calculations run in this browser</div></div><span class="pill">LOCAL REVIEW · FREE</span></div><div id="coachAnalysis" class="coach-output" style="margin-top:15px"></div><div class="coach-actions"><button class="btn primary small" id="copyCoachReport" type="button">Copy report for ChatGPT Go</button><button class="btn ghost small" id="downloadCoachReport" type="button">Download full report (.txt)</button></div><div class="card-sub" style="margin-top:9px">The full ChatGPT prompt includes your latest 100 closed journal records. Nothing is sent until you manually paste or upload it.</div></section>':'';
  $('pageContent').innerHTML=
-  '<section class="card"><div class="coach-intro"><div class="coach-mark">✧</div><div><div class="card-title">Your personal AI trading coach</div><div class="card-sub" style="line-height:1.8;margin-top:6px">It reviews your own completed trades to find what is working, where you are losing discipline, and what to improve next. It uses evidence from your journal—not market predictions.</div></div></div>'+
+  '<section class="card"><div class="coach-intro"><div class="coach-mark">✧</div><div><div class="card-title">Your free trading journal coach</div><div class="card-sub" style="line-height:1.8;margin-top:6px">Instant rule-based feedback from your saved trades. It highlights strengths, risk flags and missing journal details without calling a paid AI API. Copy the report into ChatGPT Go when you want deeper explanations.</div></div></div>'+
   '<div class="coach-metrics">'+
    '<div class="broker-stat"><div class="broker-stat-label">Manual journal records</div><div class="broker-stat-value">'+number(trades.length)+'</div></div>'+
    '<div class="broker-stat"><div class="broker-stat-label">Completed trades</div><div class="broker-stat-value">'+number(completed.length)+'</div></div>'+
    '<div class="broker-stat"><div class="broker-stat-label">Win rate</div><div class="broker-stat-value">'+(completed.length?number(winRate)+'%':'—')+'</div></div>'+
    '<div class="broker-stat"><div class="broker-stat-label">Zerodha fills saved</div><div class="broker-stat-value">'+number(kiteFills.length)+'</div></div>'+
   '</div>'+
-  (completed.length===0?'<div class="broker-notice" style="margin-top:15px"><strong>Journal data needed.</strong> Right now there are no completed trades in your manual journal. Your '+number(kiteFills.length)+' Zerodha fills are individual executions, not paired entry-and-exit trades, so they cannot prove your win rate or trading mistakes. Add a completed trade with its entry, exit, quantity, charges, stop loss, strategy and notes. The Coach will become available after your first closed trade; 5–10 closed trades are better for spotting patterns.</div>':'<div class="broker-notice" style="margin-top:15px">'+(completed.length<10?'You have a small sample of '+completed.length+' completed trades. The Coach will give early observations and clearly mark low-confidence patterns. Add more trades before treating any trend as reliable.':'The Coach will compare your winners and losers, strategy, timeframe, risk and journal notes.')+'</div>')+
-  '<div class="field" style="margin-top:16px"><label for="coachFocusQuestion">WHAT WOULD YOU LIKE THE COACH TO FOCUS ON? (OPTIONAL)</label><textarea id="coachFocusQuestion" class="coach-focus" placeholder="Example: Why do I give back profits? Am I exiting winners too early? Which strategy is working best?"></textarea></div>'+
-  '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px"><button id="runCoachReview" class="btn primary" type="button" '+(disabled?'disabled':'')+'>'+(coachLoading?'Reviewing your journal…':'✧ Analyse my journal')+'</button><button class="btn ghost small" data-goto="journal" type="button">Open Trade Journal</button></div>'+
-  '<div class="broker-notice" style="margin-top:13px">AI runs only when you press Analyse. This private review uses Vertex with Zero Data Retention. On a Vercel Hobby account, per-request ZDR currently requires purchased AI Gateway credits or an active Token Pass. Reviews use your linked Vercel team credits; there are no automatic AI calls. Limit: 4 reviews per hour.</div>'+
+  (completed.length===0?'<div class="broker-notice" style="margin-top:15px"><strong>Journal data needed.</strong> There are no completed trades in your manual journal yet. Zerodha fills are individual executions, not paired entry-and-exit trades, so they cannot prove your win rate or trading mistakes. Add completed trades with entry, exit, quantity, charges, stop loss, strategy, timeframe and notes. 5–10 closed trades are recommended before looking for patterns.</div>':'<div class="broker-notice" style="margin-top:15px">'+(completed.length<10?'You have '+completed.length+' completed trades. This free review will still run, but patterns are low-confidence until you have at least 10 trades.':'The review compares your wins/losses, risk notes, strategies, timeframes and journal completeness.')+'</div>')+
+  '<div class="field" style="margin-top:16px"><label for="coachFocusQuestion">OPTIONAL: WHAT SHOULD CHATGPT FOCUS ON?</label><textarea id="coachFocusQuestion" class="coach-focus" placeholder="Example: Why do I give back profits? Am I exiting winners too early? Which strategy looks weak?">'+esc(coachFocusQuestion)+'</textarea></div>'+
+  '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px"><button id="runCoachReview" class="btn primary" type="button" '+(disabled?'disabled':'')+'>✧ Analyse my journal — FREE</button><button class="btn ghost small" data-goto="journal" type="button">Open Trade Journal</button></div>'+
+  '<div class="broker-notice" style="margin-top:13px"><strong>No API charges.</strong> This review runs locally in your browser. It does not call Gemini, OpenAI, Vercel AI Gateway or any paid AI service. To get an AI explanation, copy the generated report and paste it into your ChatGPT Go chat yourself.</div>'+
   '<div id="coachMessage" class="message '+(coachMessage?'':'hidden')+'" style="margin-top:10px"></div></section>'+output;
  const target=$('coachAnalysis');
  if(target&&coachResult)target.textContent=coachResult.analysis||'';
  const message=$('coachMessage');
  if(message&&coachMessage)message.textContent=coachMessage;
 }
-async function runCoachReview(){
- if(coachLoading)return;
+function runCoachReview(){
  if(closed().length===0){
-  coachMessage='Add at least one completed trade to your manual journal before requesting an AI review.';
+  coachMessage='Add at least one completed trade to your manual journal before running the free review.';
   renderCoach();return;
  }
- const question=$('coachFocusQuestion')?.value?.trim()||'';
- const button=$('runCoachReview');
- if(button){button.disabled=true;button.textContent='Reviewing your journal…';}
- coachLoading=true;coachMessage='Sending your saved journal for a private review…';renderCoach();
- try{
-  const {data,error}=await db.auth.getSession();
-  const token=data?.session?.access_token;
-  if(error||!token)throw new Error('Please sign in again to use the AI Coach.');
-  const response=await fetch('/api/trade-coach',{
-   method:'POST',
-   headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},
-   body:JSON.stringify({focusQuestion:question})
-  });
-  const result=await response.json().catch(()=>({}));
-  if(!response.ok){
-   const detail=result.error||'The AI Coach could not complete your review.';
-   if(result.metrics?.closedTrades===0)throw new Error(detail);
-   if(response.status===402)throw new Error('AI Gateway credits are unavailable or the team needs to complete billing verification. '+detail);
-   throw new Error(detail);
-  }
-  coachResult=result;
-  coachMessage='Review complete. Use the evidence and test the suggested habits; do not treat this as a guaranteed trading strategy.';
- }catch(error){
-  coachMessage=error instanceof Error?error.message:'The AI Coach could not complete your review.';
- }finally{
-  coachLoading=false;
-  renderCoach();
- }
+ coachFocusQuestion=$('coachFocusQuestion')?.value?.trim()||'';
+ coachResult=buildCoachReview(coachFocusQuestion);
+ coachMessage='Your free journal review is ready. Copy the report into ChatGPT Go for deeper feedback.';
+ renderCoach();
 }
-
+async function copyCoachReport(){
+ if(!coachResult?.chatgptPrompt)return;
+ try{
+  if(navigator.clipboard?.writeText)await navigator.clipboard.writeText(coachResult.chatgptPrompt);
+  else{
+   const area=document.createElement('textarea');area.value=coachResult.chatgptPrompt;area.style.position='fixed';area.style.opacity='0';
+   document.body.appendChild(area);area.select();
+   if(!document.execCommand('copy'))throw new Error('Clipboard permission unavailable.');
+   area.remove();
+  }
+  coachMessage='Copied! Open ChatGPT Go, paste the report into a new chat, and ask for your trading mistakes and strengths.';
+ }catch(error){
+  coachMessage='Copy was blocked by the browser. Use Download full report (.txt), then upload that file to ChatGPT Go.';
+ }
+ const message=$('coachMessage');
+ if(message){message.textContent=coachMessage;message.classList.remove('hidden');}
+}
+function downloadCoachReport(){
+ if(!coachResult?.chatgptPrompt)return;
+ const blob=new Blob([coachResult.chatgptPrompt],{type:'text/plain;charset=utf-8'});
+ const url=URL.createObjectURL(blob);
+ const a=document.createElement('a');a.href=url;a.download='the-trading-yogis-coach-report-'+new Date().toISOString().slice(0,10)+'.txt';
+ document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
+ coachMessage='Report downloaded. Upload the .txt file to ChatGPT Go to get deeper feedback.';
+ const message=$('coachMessage');
+ if(message){message.textContent=coachMessage;message.classList.remove('hidden');}
+}
 function renderPage(){
  if(!['dashboard','journal','zerodha'].includes(currentPage))stopKiteAutoRefresh();
  document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===currentPage));
- const map={dashboard:['YOUR PERFORMANCE, AT A GLANCE','Trading dashboard'],charts:['INDIAN MARKET CHARTS','Live charts'],zerodha:['BROKER CONNECTION','Zerodha account'],coach:['PERSONALISED JOURNAL FEEDBACK','AI Trade Coach'],journal:['REVIEW EVERY TRADE','Trade journal'],analytics:['UNDERSTAND YOUR EDGE','Analytics']};
+ const map={dashboard:['YOUR PERFORMANCE, AT A GLANCE','Trading dashboard'],charts:['INDIAN MARKET CHARTS','Live charts'],zerodha:['BROKER CONNECTION','Zerodha account'],coach:['FREE JOURNAL FEEDBACK','Trading Coach'],journal:['REVIEW EVERY TRADE','Trade journal'],analytics:['UNDERSTAND YOUR EDGE','Analytics']};
  $('pageEyebrow').textContent=map[currentPage][0];$('pageTitle').textContent=map[currentPage][1];
  if(currentPage==='charts')renderCharts();else if(currentPage==='zerodha')renderZerodha();else if(currentPage==='coach')renderCoach();else if(currentPage==='journal')renderJournal();else if(currentPage==='analytics')renderAnalytics();else renderDashboard();
  if(['dashboard','journal','zerodha'].includes(currentPage))startKiteAutoRefresh();
@@ -828,7 +976,9 @@ $('signUpBtn').addEventListener('click',async()=>{
 $('signOutBtn').addEventListener('click',async()=>{await db.auth.signOut();showAuth();});
 $('themeToggle').addEventListener('click',()=>applyTheme(currentTheme==='dark'?'light':'dark'));
 $('pageContent').addEventListener('click',async e=>{
- if(e.target.closest('#runCoachReview')){await runCoachReview();return;}
+ if(e.target.closest('#runCoachReview')){runCoachReview();return;}
+  if(e.target.closest('#copyCoachReport')){await copyCoachReport();return;}
+  if(e.target.closest('#downloadCoachReport')){downloadCoachReport();return;}
  if(e.target.closest('#connectZerodha')){await connectZerodha();return;}
  if(e.target.closest('#refreshKiteData')){await refreshZerodhaData();return;}
  if(e.target.closest('#disconnectZerodha')){await disconnectZerodha();return;}
