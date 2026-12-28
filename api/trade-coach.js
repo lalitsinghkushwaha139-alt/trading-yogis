@@ -243,9 +243,12 @@ module.exports = async function handler(req, res) {
 
     const gatewayBody = await gatewayResponse.json().catch(() => ({}));
     if (!gatewayResponse.ok) {
-      const detail = gatewayBody && gatewayBody.error && gatewayBody.error.message || gatewayBody.message || "The AI service could not complete this review.";
-      const status = gatewayResponse.status === 402 ? 402 : gatewayResponse.status === 429 ? 429 : 502;
-      return send(res, status, { error: String(detail).slice(0, 260) });
+      let detail = gatewayBody && gatewayBody.error && gatewayBody.error.message || gatewayBody.message || "The AI service could not complete this review.";
+      if (gatewayResponse.status === 403 && /zero data retention|zdr/i.test(String(detail))) {
+        detail = "Private AI review needs Zero Data Retention. On Vercel Hobby, this currently requires purchased AI Gateway credits or an active Token Pass. Open Vercel AI Gateway to add credits, then retry.";
+      }
+      const status = gatewayResponse.status === 402 ? 402 : gatewayResponse.status === 429 ? 429 : gatewayResponse.status === 403 ? 403 : 502;
+      return send(res, status, { error: String(detail).slice(0, 300) });
     }
 
     const analysis = gatewayBody && gatewayBody.choices && gatewayBody.choices[0] &&
