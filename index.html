@@ -409,7 +409,7 @@ function renderCharts(){
  '<div class="chart-search-row" style="margin-top:14px"><input id="chartSymbolInput" value="'+esc(selectedChartSymbol)+'" placeholder="Enter symbol e.g. NSE:RELIANCE" aria-label="TradingView symbol"><button class="btn primary" id="applyChartSymbol" type="button">Load symbol</button><a class="btn ghost" id="openTradingViewChart" href="https://www.tradingview.com/chart/?symbol='+encodeURIComponent(selectedChartSymbol)+'" target="_blank" rel="noopener noreferrer">Open full chart ↗</a></div></section>'+
  '<section class="card"><div class="card-head"><div><div class="card-title">Quick watchlist</div><div class="card-sub">Choose a market index or a popular Indian stock</div></div><span class="pill">12 symbols</span></div><div class="chart-quick-grid">'+symbolButtons+'</div></section>'+
  '<section class="card tv-chart-card"><div id="tradingViewChart" class="tv-chart-shell"><div class="empty">Loading chart…</div></div></section>'+
- '<section class="chart-notice"><strong>Market-data note:</strong> This embedded chart is provided by TradingView. Free website widgets may show delayed or end-of-day exchange data, and symbol availability varies by exchange. Do not use this chart alone for live order execution. We will connect a broker-authorised real-time feed separately.</section>';
+ '<section class="chart-notice"><strong>Market-data note:</strong> This embedded chart is provided by TradingView. Its published Asia-Pacific widget market list shows BSE data as end-of-day, and some NSE symbols may not be available inside free website embeds. Do not use this chart for live order execution. A broker-authorised real-time feed will be needed for reliable intraday NSE prices.</section>';
  loadTradingViewChart();
 }
 function renderJournal(){
@@ -530,7 +530,7 @@ $('pageContent').addEventListener('click',e=>{
  if(intervalButton){selectedChartInterval=intervalButton.dataset.chartInterval;renderCharts();return;}
  if(e.target.closest('#applyChartSymbol')){
   const input=$('chartSymbolInput');
-  let candidate=(input?.value||'').trim().toUpperCase().replace(/\\s+/g,'');
+  let candidate=(input?.value||'').trim().toUpperCase().replace(/\s+/g,'');
   if(candidate&&!candidate.includes(':'))candidate='NSE:'+candidate;
   if(!/^[A-Z0-9._-]+:[A-Z0-9._-]+$/.test(candidate)){alert('Enter a valid symbol, for example NSE:RELIANCE or BSE:SENSEX.');return;}
   selectedChartSymbol=candidate;selectedChartLabel=candidate.split(':')[1];renderCharts();
