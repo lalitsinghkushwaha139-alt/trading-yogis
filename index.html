@@ -726,6 +726,7 @@ async function runCoachReview(){
   coachMessage='Add at least one completed trade to your manual journal before requesting an AI review.';
   renderCoach();return;
  }
+ const question=$('coachFocusQuestion')?.value?.trim()||'';
  const button=$('runCoachReview');
  if(button){button.disabled=true;button.textContent='Reviewing your journal…';}
  coachLoading=true;coachMessage='Sending your saved journal for a private review…';renderCoach();
@@ -733,7 +734,6 @@ async function runCoachReview(){
   const {data,error}=await db.auth.getSession();
   const token=data?.session?.access_token;
   if(error||!token)throw new Error('Please sign in again to use the AI Coach.');
-  const question=$('coachFocusQuestion')?.value?.trim()||'';
   const response=await fetch('/api/trade-coach',{
    method:'POST',
    headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},
