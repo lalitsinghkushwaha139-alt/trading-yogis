@@ -126,6 +126,13 @@
 .chart-control.active,.chart-control:hover{border-color:var(--pink);background:#311426;color:var(--pink-soft)}
 .tv-chart-card{padding:12px;overflow:hidden}
 .tv-chart-shell{height:650px;min-height:420px;width:100%;border-radius:12px;overflow:hidden;background:#0a080b}
+.chart-fallback{height:100%;min-height:420px;display:grid;place-items:center;text-align:center;padding:28px;background:radial-gradient(ellipse at 50% 0,#3b1027 0,transparent 55%),#0d090e}
+.chart-fallback-inner{max-width:520px}
+.chart-fallback-icon{width:58px;height:58px;border-radius:18px;background:#321326;border:1px solid #6a3150;color:var(--pink-soft);display:grid;place-items:center;font:800 24px Manrope;margin:0 auto 18px}
+.chart-fallback h3{font:800 18px Manrope;color:var(--text);margin:0 0 9px}
+.chart-fallback p{font-size:12px;line-height:1.7;color:var(--muted);margin:0 0 18px}
+.chart-fallback .chart-fallback-actions{display:flex;justify-content:center;gap:9px;flex-wrap:wrap}
+.chart-fallback .fallback-foot{font-size:10px;color:var(--muted);margin-top:15px}
 .tradingview-widget-container{height:100%;width:100%}
 .tradingview-widget-container__widget{height:calc(100% - 24px);width:100%}
 .tv-attribution{height:24px;display:flex;justify-content:flex-end;align-items:center;padding:0 8px;color:var(--muted);font-size:10px}
@@ -152,6 +159,9 @@
 :root[data-theme="light"] .chart-quick.active,:root[data-theme="light"] .chart-quick:hover{background:#faeaf2;border-color:#d92379}
 :root[data-theme="light"] .chart-search-row input{background:#fff;color:var(--text);border-color:var(--line)}
 :root[data-theme="light"] .chart-notice{background:#fff7fb;border-color:var(--line)}
+:root[data-theme="light"] .chart-fallback{background:radial-gradient(ellipse at 50% 0,#f8dce9 0,transparent 55%),#fffafd}
+:root[data-theme="light"] .chart-fallback h3{color:#26151f}
+:root[data-theme="light"] .chart-fallback .chart-fallback-icon{background:#fbe3ef;color:#bd1e68;border-color:#f0c5d9}
 
 </style>
 </head>
@@ -358,10 +368,21 @@ function getFilteredTrades(){
   return true;
  }).sort((a,b)=>new Date(b.trade_date)-new Date(a.trade_date));
 }
+function tradingViewFullChartUrl(){
+ return 'https://www.tradingview.com/chart/?symbol='+encodeURIComponent(selectedChartSymbol)+'&interval='+encodeURIComponent(selectedChartInterval);
+}
 function loadTradingViewChart(){
  const mount=$('tradingViewChart');
  if(!mount)return;
  mount.innerHTML='';
+ const open=$('openTradingViewChart');
+ if(open)open.href=tradingViewFullChartUrl();
+ // TradingView's free website widgets do not include NSE symbols.
+ // Open NSE instruments on TradingView's own chart instead of showing its "symbol unavailable" error.
+ if(selectedChartSymbol.startsWith('NSE:')){
+  mount.innerHTML='<div class="chart-fallback"><div class="chart-fallback-inner"><div class="chart-fallback-icon">TV</div><h3>'+esc(selectedChartLabel)+' is available on TradingView</h3><p>TradingView does not permit NSE instruments to be displayed in its free embedded website chart. Open the full TradingView chart to view this instrument, change timeframes and use your TradingView tools.</p><div class="chart-fallback-actions"><a class="btn primary" href="'+tradingViewFullChartUrl()+'" target="_blank" rel="noopener noreferrer">Open '+esc(selectedChartLabel)+' on TradingView ↗</a></div><div class="fallback-foot">Your Trading Yogis watchlist and symbol selection still work. This is a TradingView widget data restriction, not an app error.</div></div></div>';
+  return;
+ }
  const outer=document.createElement('div');
  outer.className='tradingview-widget-container';
  outer.style.height='100%';outer.style.width='100%';
@@ -397,8 +418,8 @@ function loadTradingViewChart(){
  script.text=JSON.stringify(config);
  outer.appendChild(script);
  mount.appendChild(outer);
- const open=$('openTradingViewChart');
- if(open)open.href='https://www.tradingview.com/chart/?symbol='+encodeURIComponent(selectedChartSymbol);
+ const openChart=$('openTradingViewChart');
+ if(openChart)openChart.href=tradingViewFullChartUrl();
 }
 function renderCharts(){
  const symbolButtons=chartQuickSymbols.map(s=>'<button class="chart-quick '+(s.symbol===selectedChartSymbol?'active':'')+'" data-chart-symbol="'+s.symbol+'" data-chart-label="'+s.label+'"><strong>'+s.label+'</strong><span>'+s.group+' · '+s.symbol+'</span></button>').join('');
