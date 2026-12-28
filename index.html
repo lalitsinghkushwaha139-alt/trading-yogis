@@ -274,6 +274,8 @@ let currentUser = null;
 let trades = [];
 let kiteStatus = null;
 let kiteData = null;
+let kiteFills = [];
+let kiteDailySnapshot = null;
 let kiteNotice = '';
 let kiteAutoRefreshTimer = null;
 let kiteRefreshInFlight = false;
@@ -318,7 +320,7 @@ const showApp = (user) => {
   if(params.has('kite_connected')){currentPage='zerodha';kiteNotice='Zerodha account connected successfully.';params.delete('kite_connected');kiteStatus=null;kiteData=null;}
   if(params.has('kite_error')){currentPage='zerodha';kiteNotice='Zerodha could not complete the connection. Please try again.';params.delete('kite_error');kiteStatus=null;kiteData=null;}
   if(window.location.search){const clean=window.location.pathname+(params.toString()?'?'+params.toString():'')+window.location.hash;window.history.replaceState({},'',clean);}
-  currentUser=user; $('authView').classList.add('hidden'); $('appView').classList.remove('hidden'); $('userEmail').textContent=user.email||'Signed in'; $('todayDate').textContent=new Date().toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short',year:'numeric'}); loadTrades();
+  currentUser=user; $('authView').classList.add('hidden'); $('appView').classList.remove('hidden'); $('userEmail').textContent=user.email||'Signed in'; $('todayDate').textContent=new Date().toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short',year:'numeric'}); loadTrades(); loadBrokerDataForApp();
 };
 const showAuth = () => { currentUser=null; $('appView').classList.add('hidden'); $('authView').classList.remove('hidden'); };
 async function loadTrades(){
@@ -373,13 +375,26 @@ function renderDashboard(){
  const cs=closed(),wins=cs.filter(t=>pnl(t)>0),losses=cs.filter(t=>pnl(t)<0),total=netPnl(),winRate=cs.length?wins.length/cs.length*100:0;
  const avg=wins.length?wins.reduce((s,t)=>s+pnl(t),0)/wins.length:0;
  const best=cs.length?Math.max(...cs.map(pnl)):0;
+ const snapDay=kiteData?.positions?.day||kiteDailySnapshot?.day_positions_json||[];
+ const snapNet=kiteData?.positions?.net||kiteDailySnapshot?.net_positions_json||[];
+ const snapHoldings=kiteData?.holdings||kiteDailySnapshot?.holdings_json||[];
+ const brokerDayPnl=kiteData?snapDay.reduce((sum,p)=>sum+Number(p.pnl||0),0):Number(kiteDailySnapshot?.day_pnl||0);
+ const brokerOpenPositions=snapNet.filter(p=>Number(p.quantity||0)!==0).length;
+ const brokerExecutions=kiteData?.trades?.length??kiteDailySnapshot?.executions_count??kiteFills.length;
+ const brokerDate=kiteDailySnapshot?.trade_date||new Date().toISOString().slice(0,10);
+ const brokerLive=!!(kiteStatus?.activeToday&&kiteData);
+ const brokerCard=(kiteData||kiteDailySnapshot)?'<section class="card"><div class="card-head"><div><div class="card-title">Zerodha account snapshot</div><div class="card-sub">'+(brokerLive?'Connected · Automatically refreshed while this page is open':'Last saved broker snapshot · '+dateText(brokerDate))+'</div></div><span class="pill">'+(brokerLive?'CONNECTED':'SAVED DATA')+'</span></div><div class="broker-stats" style="margin-top:14px">'+
+  '<div class="broker-stat"><div class="broker-stat-label">Day P&L</div><div class="broker-stat-value '+pnlClass(brokerDayPnl)+'">'+money(brokerDayPnl)+'</div></div>'+
+  '<div class="broker-stat"><div class="broker-stat-label">Open positions</div><div class="broker-stat-value">'+number(brokerOpenPositions)+'</div></div>'+
+  '<div class="broker-stat"><div class="broker-stat-label">Holdings</div><div class="broker-stat-value">'+number(snapHoldings.length)+'</div></div>'+
+  '<div class="broker-stat"><div class="broker-stat-label">Today executions</div><div class="broker-stat-value">'+number(brokerExecutions)+'</div></div></div><div class="broker-notice" style="margin-top:12px">Zerodha day P&L is separate from manual journal P&L to avoid counting the same trades twice. <button class="btn small" data-goto="zerodha">Open Zerodha account →</button></div></section>':'<section class="card"><div class="card-title">Connect Zerodha to show your broker snapshot</div><div class="card-sub" style="margin-top:7px">Your holdings, positions and day P&L will appear here after the first successful sync.</div><button class="btn small primary" data-goto="zerodha" style="margin-top:12px">Open Zerodha connection →</button></section>';
  $('pageContent').innerHTML=
  '<section class="stats">'+
  stat('NET PROFIT / LOSS',money(total),cs.length+' closed trades','↗',pnlClass(total))+
  stat('WIN RATE',number(winRate)+'%',wins.length+' wins · '+losses.length+' losses','◎')+
  stat('OPEN POSITIONS',number(openTrades().length),'Trades awaiting exit price','◷')+
  stat('BEST TRADE',money(best),'Highest realised trade P&L','✦',pnlClass(best))+
- '</section>'+
+ '</section>'+brokerCard+
  '<section class="grid-main"><div class="card"><div class="card-head"><div><div class="card-title">P&L overview</div><div class="card-sub">Daily realised P&L · Last 7 days</div></div><span class="pill">INR</span></div>'+weeklyBars()+'</div>'+
  '<div class="card"><div class="card-head"><div><div class="card-title">Trading snapshot</div><div class="card-sub">Your current journal statistics</div></div></div>'+
  '<div class="risk-line"><span class="muted">Total trades</span><strong>'+trades.length+'</strong></div><div class="risk-line"><span class="muted">Closed trades</span><strong>'+cs.length+'</strong></div><div class="risk-line"><span class="muted">Average winning trade</span><strong class="positive">'+money(avg)+'</strong></div><div class="risk-line"><span class="muted">Total charges</span><strong>'+money(cs.reduce((s,t)=>s+Number(t.charges||0),0))+'</strong></div><div class="risk-line"><span class="muted">Losing trades</span><strong class="negative">'+losses.length+'</strong></div></div></section>'+
@@ -471,7 +486,25 @@ function renderJournal(){
  $('pageContent').innerHTML='<section class="card"><div class="journal-toolbar"><div><div class="section-title">All trades</div><div class="section-note">'+sorted.length+' shown · '+trades.length+' total records · P&L after charges</div></div><div class="journal-toolbar-actions"><button class="btn small" id="exportTrades">↓ Export CSV</button><button class="btn primary" id="addTradeInline">＋ Add trade</button></div></div><div class="filter-grid"><input class="filter-control filter-search" id="filterSearch" placeholder="Search symbol, strategy or notes" value="'+esc(journalFilterState.search)+'"><select class="filter-control" id="filterMarket"><option value="all">All markets</option>'+['Equity','Futures','Options','Commodity','Currency'].map(v=>'<option value="'+v+'" '+(journalFilterState.market===v?'selected':'')+'>'+v+'</option>').join('')+'</select><select class="filter-control" id="filterSide"><option value="all">Long & short</option><option value="Long" '+(journalFilterState.side==='Long'?'selected':'')+'>Long</option><option value="Short" '+(journalFilterState.side==='Short'?'selected':'')+'>Short</option></select><select class="filter-control" id="filterStatus"><option value="all">All outcomes</option><option value="open" '+(journalFilterState.status==='open'?'selected':'')+'>Open</option><option value="closed" '+(journalFilterState.status==='closed'?'selected':'')+'>Closed</option><option value="win" '+(journalFilterState.status==='win'?'selected':'')+'>Winning</option><option value="loss" '+(journalFilterState.status==='loss'?'selected':'')+'>Losing</option></select><input class="filter-control" id="filterFrom" type="date" aria-label="From date" value="'+journalFilterState.from+'"><input class="filter-control" id="filterTo" type="date" aria-label="To date" value="'+journalFilterState.to+'"></div>'+
  (sorted.length?'<div class="table-wrap"><table><thead><tr><th>Date</th><th>Symbol</th><th>Side</th><th>Qty</th><th>Entry</th><th>Exit</th><th>Net P&L</th><th>Status</th><th>Screenshot</th><th>Actions</th></tr></thead><tbody>'+
  sorted.map(t=>{const p=pnl(t);return '<tr><td>'+dateText(t.trade_date)+'</td><td><strong>'+esc(t.symbol)+'</strong><div class="subline">'+esc(t.strategy||t.market||'')+'</div></td><td><span class="pill '+(t.side==='Short'?'short':'')+'">'+esc(t.side)+'</span></td><td>'+number(t.quantity)+'</td><td>'+money(t.entry_price)+'</td><td>'+(p===null?'—':money(t.exit_price))+'</td><td class="'+(p===null?'':pnlClass(p))+'"><strong>'+(p===null?'—':money(p))+'</strong></td><td><span class="pill '+(p===null?'open':'')+'">'+(p===null?'Open':'Closed')+'</span></td><td>'+(t.screenshot_path?'<button class="btn small" data-view-shot="'+esc(t.screenshot_path)+'">View</button>':'—')+'</td><td><button class="btn small" data-edit="'+t.id+'">'+(p===null?'Close / Edit':'Edit')+'</button> <button class="btn small danger" data-delete="'+t.id+'">Delete</button></td></tr>';}).join('')+'</tbody></table></div>':'<div class="empty"><strong>Your journal is ready</strong>No trades recorded yet. Add your first trade to see it here.</div>')+'</section>'+
- '<section class="card"><div class="card-title">A useful journal habit</div><div class="card-sub" style="line-height:1.7;margin-top:8px">Record the reason for every entry, your planned stop loss, and one lesson after the trade closes. Consistent notes make your statistics more useful over time.</div></section>';
+ '<section class="card"><div class="card-title">A useful journal habit</div><div class="card-sub" style="line-height:1.7;margin-top:8px">Record the reason for every entry, your planned stop loss, and one lesson after the trade closes. Consistent notes make your statistics more useful over time.</div></section>'+
+ renderKiteFillsSection();
+}
+function renderKiteFillsSection(){
+ const q=journalFilterState.search.trim().toLowerCase();
+ const filtered=kiteFills.filter(fill=>{
+  const hay=[fill.tradingsymbol,fill.exchange,fill.product,fill.transaction_type,fill.trade_id].join(' ').toLowerCase();
+  if(q&&!hay.includes(q))return false;
+  if(journalFilterState.side==='Long'&&fill.transaction_type!=='BUY')return false;
+  if(journalFilterState.side==='Short'&&fill.transaction_type!=='SELL')return false;
+  if(journalFilterState.from&&fill.trade_date<journalFilterState.from)return false;
+  if(journalFilterState.to&&fill.trade_date>journalFilterState.to)return false;
+  return true;
+ });
+ return '<section class="card"><div class="card-head"><div><div class="card-title">Zerodha executions</div><div class="card-sub">'+filtered.length+' imported fills · '+kiteFills.length+' saved · broker records kept separate from manual trades</div></div><span class="pill">KITE IMPORT</span></div>'+
+  (filtered.length?'<div class="broker-table-wrap"><table class="broker-table"><thead><tr><th>Date / time</th><th>Symbol</th><th>Side</th><th>Exchange</th><th>Product</th><th>Qty</th><th>Avg price</th><th>Trade ID</th></tr></thead><tbody>'+
+   filtered.slice(0,250).map(fill=>'<tr><td>'+dateText(fill.trade_date)+'<div class="subline">'+esc(fill.fill_timestamp||'')+'</div></td><td><b>'+esc(fill.tradingsymbol)+'</b></td><td><span class="pill '+(fill.transaction_type==='SELL'?'short':'')+'">'+esc(fill.transaction_type)+'</span></td><td>'+esc(fill.exchange||'—')+'</td><td>'+esc(fill.product||'—')+'</td><td>'+number(fill.quantity)+'</td><td>'+money(fill.average_price)+'</td><td>'+esc(fill.trade_id)+'</td></tr>').join('')+
+   '</tbody></table></div>':'<div class="broker-empty">No Zerodha executions have been synced yet. Keep the app connected during a trading day; new fills will be imported automatically.</div>')+
+  '<div class="broker-notice" style="margin-top:12px">Each row is an individual exchange execution (partial fills can create multiple rows). These rows are not paired into completed buy/sell trades, so they are not added to manual journal win-rate or P&L calculations.</div></section>';
 }
 function equityCurveMarkup(){
  const rows=closed().slice().sort((a,b)=>{
@@ -504,6 +537,23 @@ function renderAnalytics(){
  '<div class="card"><div class="card-title">Risk & discipline</div><div class="card-sub">Review your setup quality before increasing size</div><div class="risk-line"><span class="muted">Trades with stop loss</span><strong>'+trades.filter(t=>t.stop_loss!==null&&t.stop_loss!==''&&Number(t.stop_loss)>0).length+' / '+trades.length+'</strong></div><div class="risk-line"><span class="muted">Trades with notes</span><strong>'+trades.filter(t=>(t.notes||'').trim().length>0).length+' / '+trades.length+'</strong></div><div class="risk-line"><span class="muted">Trades with strategy</span><strong>'+trades.filter(t=>(t.strategy||'').trim().length>0).length+' / '+trades.length+'</strong></div><div class="risk-line"><span class="muted">Total charges paid</span><strong>'+money(trades.reduce((s,t)=>s+Number(t.charges||0),0))+'</strong></div></div></section>'+
  '<section class="card"><div class="card-title">How to read these numbers</div><div class="card-sub" style="line-height:1.8;margin-top:8px">Profit factor compares gross winning trade profits with absolute losing trade losses. Expectancy is the average realised P&L per closed trade. These are historical journal statistics, not forecasts or guarantees.</div></section>';
 }
+async function loadBrokerFills(){
+ const fillsResult=await db.from('kite_trade_fills').select('*').order('trade_date',{ascending:false}).order('fill_timestamp',{ascending:false}).limit(500);
+ if(!fillsResult.error)kiteFills=fillsResult.data||[];
+ const snapshotResult=await db.from('kite_daily_snapshots').select('*').order('trade_date',{ascending:false}).limit(1).maybeSingle();
+ if(!snapshotResult.error)kiteDailySnapshot=snapshotResult.data||null;
+}
+async function loadBrokerDataForApp(){
+ try{
+  kiteStatus=await kiteCall('status');
+  if(kiteStatus?.activeToday){
+   kiteData=await kiteCall('data');
+   kiteLastUpdatedAt=new Date();
+  }
+ }catch(error){ /* Broker access is optional; keep the manual journal usable. */ }
+ await loadBrokerFills();
+ if(['dashboard','journal','zerodha'].includes(currentPage))renderPage();
+}
 async function kiteCall(action,method='GET'){
  const {data,error}=await db.auth.getSession();
  const token=data?.session?.access_token;
@@ -535,9 +585,9 @@ function stopKiteAutoRefresh(){
 }
 function startKiteAutoRefresh(){
  stopKiteAutoRefresh();
- if(currentPage!=='zerodha'||!kiteStatus?.activeToday)return;
+ if(!['dashboard','journal','zerodha'].includes(currentPage)||!kiteStatus?.activeToday)return;
  kiteAutoRefreshTimer=window.setInterval(()=>{
-  if(document.visibilityState==='visible'&&currentPage==='zerodha')refreshZerodhaData(true);
+  if(document.visibilityState==='visible'&&['dashboard','journal','zerodha'].includes(currentPage))refreshZerodhaData(true);
  },15000);
 }
 async function refreshKiteStatus(){
@@ -602,13 +652,14 @@ async function connectZerodha(){
  catch(error){kiteNotice=error.message;renderZerodhaUI();}
 }
 async function refreshZerodhaData(silent=false){
- if(kiteRefreshInFlight||currentPage!=='zerodha')return;
+ if(kiteRefreshInFlight||!['dashboard','journal','zerodha'].includes(currentPage))return;
  kiteRefreshInFlight=true;
  const button=$('refreshKiteData');
  if(button&&!silent){button.disabled=true;button.textContent='Updating…';}
  try{
   kiteData=await kiteCall('data');
   kiteLastUpdatedAt=new Date();
+  await loadBrokerFills();
   if(!silent)kiteNotice='Account snapshot updated.';
  }
  catch(error){
@@ -617,7 +668,9 @@ async function refreshZerodhaData(silent=false){
  }
  finally{
   kiteRefreshInFlight=false;
-  renderZerodhaUI();
+  if(currentPage==='zerodha')renderZerodhaUI();
+  else if(currentPage==='dashboard')renderDashboard();
+  else if(currentPage==='journal')renderJournal();
   if(button&&!silent){button.disabled=false;button.textContent='Update now';}
  }
 }
@@ -630,11 +683,12 @@ async function disconnectZerodha(){
 }
 
 function renderPage(){
- if(currentPage!=='zerodha')stopKiteAutoRefresh();
+ if(!['dashboard','journal','zerodha'].includes(currentPage))stopKiteAutoRefresh();
  document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===currentPage));
  const map={dashboard:['YOUR PERFORMANCE, AT A GLANCE','Trading dashboard'],charts:['INDIAN MARKET CHARTS','Live charts'],zerodha:['BROKER CONNECTION','Zerodha account'],journal:['REVIEW EVERY TRADE','Trade journal'],analytics:['UNDERSTAND YOUR EDGE','Analytics']};
  $('pageEyebrow').textContent=map[currentPage][0];$('pageTitle').textContent=map[currentPage][1];
  if(currentPage==='charts')renderCharts();else if(currentPage==='zerodha')renderZerodha();else if(currentPage==='journal')renderJournal();else if(currentPage==='analytics')renderAnalytics();else renderDashboard();
+ if(['dashboard','journal','zerodha'].includes(currentPage))startKiteAutoRefresh();
 }
 function openModal(trade=null){
  editingId=trade?trade.id:null;$('modalTitle').textContent=trade?'Edit trade':'Add a trade';$('saveTradeBtn').textContent=trade?'Update trade':'Save trade';$('tradeForm').reset();
@@ -739,7 +793,7 @@ function exportTradesCsv(){
  const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='the-trading-yogis-trades-'+new Date().toISOString().slice(0,10)+'.csv';document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
 }
 document.addEventListener('visibilitychange',()=>{
- if(document.visibilityState==='visible'&&currentPage==='zerodha'&&kiteStatus?.activeToday)refreshZerodhaData(true);
+ if(document.visibilityState==='visible'&&['dashboard','journal','zerodha'].includes(currentPage)&&kiteStatus?.activeToday)refreshZerodhaData(true);
 });
 $('pageContent').addEventListener('input',e=>{
  if(e.target.id==='filterSearch'){journalFilterState.search=e.target.value;renderJournal();const search=$('filterSearch');search.focus();search.setSelectionRange(search.value.length,search.value.length);}
