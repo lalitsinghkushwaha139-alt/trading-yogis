@@ -4,6 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <meta name="theme-color" content="#09070b" />
+<script>try{if(localStorage.getItem("ty-theme")==="light")document.documentElement.dataset.theme="light"}catch(e){}</script>
 <title>THE TRADING YOGIS — Trading Journal</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -23,6 +24,64 @@
 .analytics-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:13px}.mini-card{padding:16px;border:1px solid var(--line);border-radius:13px;background:#130d13}.mini-label{font-size:11px;color:var(--muted)}.mini-value{font:800 22px Manrope;margin-top:9px}.risk-grid{display:grid;grid-template-columns:1fr 1fr;gap:13px}.risk-line{display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid #3a1b2b;padding:11px 0;font-size:12px}.risk-line:last-child{border:0}.mobile-brand{display:none}
 @media(max-width:1050px){.stats{grid-template-columns:repeat(2,1fr)}.grid-main{grid-template-columns:1fr}.sidebar{width:215px}.app{grid-template-columns:215px minmax(0,1fr)}}
 @media(max-width:700px){.app{display:block}.sidebar{position:fixed;z-index:5;bottom:0;top:auto;height:66px;min-height:0;width:100%;padding:7px 10px calc(7px + env(safe-area-inset-bottom));border-right:0;border-top:1px solid var(--line);background:#0d080df5;backdrop-filter:blur(14px);display:block}.sidebar .brand,.sidebar .nav-label,.sidebar-bottom{display:none}.nav{display:flex;justify-content:space-around;height:100%}.nav button{flex:1;justify-content:center;flex-direction:column;gap:3px;padding:5px 1px;font-size:9px}.nav-icon{font-size:17px}.main{padding:21px 15px 95px}.topbar{align-items:flex-start}.date-note{display:none}.top-actions .btn{padding:10px 12px}.stats{gap:9px}.stat-card{padding:13px}.stat-value{font-size:19px}.card{padding:15px}.trade-row{grid-template-columns:minmax(0,1fr) .8fr auto}.trade-row .hide-mobile{display:none}.analytics-grid{grid-template-columns:1fr 1fr}.risk-grid{grid-template-columns:1fr}.form-grid{grid-template-columns:1fr}.form-grid .full-row{grid-column:auto}.auth-card{padding:25px}.topbar .page-title{font-size:22px}}
+
+/* Light theme — same Trading Yogis pink/red identity, softer canvas */
+:root[data-theme="light"]{
+  color-scheme:light;
+  --bg:#f7f3f6;--panel:#ffffff;--panel2:#f5eaf0;--line:#ead4df;
+  --muted:#76636e;--text:#20141b;--pink:#d92379;--pink-soft:#b81763;
+  --red:#d92343;--shadow:0 20px 55px #5b254015;
+}
+:root[data-theme="light"] body{
+  background:radial-gradient(ellipse at 82% -10%,#f8dce9 0,transparent 36%),radial-gradient(ellipse at 0 80%,#fbe8ee 0,transparent 34%),var(--bg);
+  color:var(--text);
+}
+:root[data-theme="light"] .sidebar{background:linear-gradient(180deg,#fffafd,#f7eff4);border-right-color:var(--line)}
+:root[data-theme="light"] .nav-label{color:#a34c77}
+:root[data-theme="light"] .nav button{color:#725d69}
+:root[data-theme="light"] .nav button.active,:root[data-theme="light"] .nav button:hover{background:#f9e3ee;color:#bd1e68;box-shadow:inset 2px 0 #d92379}
+:root[data-theme="light"] .user-box{background:#fff;border-color:var(--line)}
+:root[data-theme="light"] .stat-card,:root[data-theme="light"] .card{
+  background:linear-gradient(145deg,#fff,#fffafd);border-color:var(--line);box-shadow:0 10px 28px #69213d0b;
+}
+:root[data-theme="light"] .stat-icon{background:#fbe3ef;color:#c21f6a;border-color:#f3c7dc}
+:root[data-theme="light"] .field label{color:#725b68}
+:root[data-theme="light"] .field input,:root[data-theme="light"] .field select,:root[data-theme="light"] .field textarea{
+  background:#fff;color:#251821;border-color:#e5cbd8;
+}
+:root[data-theme="light"] .field input:focus,:root[data-theme="light"] .field select:focus,:root[data-theme="light"] .field textarea:focus{
+  border-color:#d92379;box-shadow:0 0 0 3px #d9237918;
+}
+:root[data-theme="light"] .btn{background:#fff;color:#37232e;border-color:#e6cfda}
+:root[data-theme="light"] .btn:hover{border-color:#d92379;box-shadow:0 8px 20px #d9237912}
+:root[data-theme="light"] .btn.primary{background:linear-gradient(135deg,#f34b9b,#d92379);border-color:#d92379;color:#fff}
+:root[data-theme="light"] .btn.ghost{background:transparent;color:var(--text)}
+:root[data-theme="light"] .btn.danger{color:#c91e3e;border-color:#edb9c6;background:#fff8fa}
+:root[data-theme="light"] .auth-card{background:linear-gradient(155deg,#fff,#fff8fb);border-color:#edc5d8;box-shadow:var(--shadow),0 0 45px #d9237909}
+:root[data-theme="light"] .auth-card p{color:#76636e}
+:root[data-theme="light"] .brand-mark{background:#fff;border-color:#edc5d8;box-shadow:0 4px 18px #d9237918}
+:root[data-theme="light"] .chart:before{border-top-color:#e8d7df}
+:root[data-theme="light"] .chart{border-bottom-color:#e8d7df}
+:root[data-theme="light"] .trade-row{border-bottom-color:#efdee6}
+:root[data-theme="light"] .pill{background:#fce8f1;color:#ad1e61;border-color:#f0c9da}
+:root[data-theme="light"] .pill.short{background:#ffedf0;color:#bc243d;border-color:#f3c4ce}
+:root[data-theme="light"] .pill.open{background:#fff2f7;color:#a62c66;border-color:#f0cade}
+:root[data-theme="light"] th{color:#806b77;border-bottom-color:#e8d7df}
+:root[data-theme="light"] td{border-bottom-color:#f0e3e9}
+:root[data-theme="light"] .modal{background:#21101c75}
+:root[data-theme="light"] .modal-box{background:#fffafd;border-color:#e8c5d6;box-shadow:0 24px 70px #32142625}
+:root[data-theme="light"] .mini-card{background:#fff;border-color:var(--line)}
+:root[data-theme="light"] .risk-line{border-bottom-color:#efdee6}
+:root[data-theme="light"] .message{color:#ae1e64}
+:root[data-theme="light"] .message.error{color:#c91e3e}
+:root[data-theme="light"] .positive{color:#b81763!important}
+:root[data-theme="light"] .negative{color:#d92343!important}
+:root[data-theme="light"] .bar{box-shadow:0 0 10px #d923791f}
+:root[data-theme="light"] .sidebar .brand-mark{background:#fff}
+@media(max-width:700px){
+  :root[data-theme="light"] .sidebar{background:#fffdfef5;border-top-color:#ead4df}
+}
+
 </style>
 </head>
 <body>
@@ -51,7 +110,7 @@
     <div class="sidebar-bottom"><div class="user-box"><div class="muted" style="font-size:10px;letter-spacing:1px">SIGNED IN AS</div><div id="userEmail" class="user-email"></div><button id="signOutBtn" class="btn ghost small full">Sign out</button></div></div>
   </aside>
   <main class="main">
-    <header class="topbar"><div><div class="eyebrow" id="pageEyebrow">YOUR PERFORMANCE, AT A GLANCE</div><h1 class="page-title" id="pageTitle">Trading dashboard</h1></div><div class="top-actions"><div class="date-note" id="todayDate"></div><button class="btn primary" id="addTradeTop">＋ Add trade</button></div></header>
+    <header class="topbar"><div><div class="eyebrow" id="pageEyebrow">YOUR PERFORMANCE, AT A GLANCE</div><h1 class="page-title" id="pageTitle">Trading dashboard</h1></div><div class="top-actions"><div class="date-note" id="todayDate"></div><button class="btn ghost" id="themeToggle" type="button" aria-label="Switch theme">☀ Light</button><button class="btn primary" id="addTradeTop">＋ Add trade</button></div></header>
     <div id="pageContent" class="content"></div>
   </main>
 </div>
@@ -85,6 +144,19 @@ const SUPABASE_URL = 'https://sxdzdhnborpachjsutxt.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_KWdheIq0JPwoNvp9gQ4v7Q_cNxVdrS7';
 const db = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
 const $ = (id) => document.getElementById(id);
+let currentTheme = document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
+function applyTheme(theme){
+  currentTheme = theme === 'light' ? 'light' : 'dark';
+  document.documentElement.dataset.theme = currentTheme;
+  try{ localStorage.setItem('ty-theme', currentTheme); }catch(e){}
+  const toggle = $('themeToggle');
+  if(toggle){
+    toggle.textContent = currentTheme === 'dark' ? '☀ Light' : '☾ Dark';
+    toggle.setAttribute('aria-label', currentTheme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme');
+  }
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if(meta) meta.content = currentTheme === 'dark' ? '#09070b' : '#f7f3f6';
+}
 let currentUser = null;
 let trades = [];
 let currentPage = 'dashboard';
@@ -204,6 +276,8 @@ $('signUpBtn').addEventListener('click',async()=>{
  if(data.session&&data.user){showApp(data.user);}else{setMessage($('authMessage'),'Account created. Check your email to confirm your address, then sign in.');}
 });
 $('signOutBtn').addEventListener('click',async()=>{await db.auth.signOut();showAuth();});
+$('themeToggle').addEventListener('click',()=>applyTheme(currentTheme==='dark'?'light':'dark'));
+applyTheme(currentTheme);
 document.querySelectorAll('.nav button').forEach(b=>b.addEventListener('click',()=>{currentPage=b.dataset.page;renderPage();}));
 $('addTradeTop').addEventListener('click',()=>openModal());$('closeModal').addEventListener('click',closeModal);$('cancelModal').addEventListener('click',closeModal);$('tradeForm').addEventListener('submit',saveTrade);
 $('pageContent').addEventListener('click',e=>{
