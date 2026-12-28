@@ -119,6 +119,40 @@
 :root[data-theme="light"] .screenshot-preview{background:#fbf6f9}
 :root[data-theme="light"] .equity-gridline{stroke:#ead8e1}
 
+
+/* Phase 2 — market charts workspace */
+.chart-controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.chart-control{border:1px solid var(--line);background:var(--panel2);color:var(--muted);border-radius:9px;padding:8px 11px;font-size:11px;font-weight:700}
+.chart-control.active,.chart-control:hover{border-color:var(--pink);background:#311426;color:var(--pink-soft)}
+.tv-chart-card{padding:12px;overflow:hidden}
+.tv-chart-shell{height:650px;min-height:420px;width:100%;border-radius:12px;overflow:hidden;background:#0a080b}
+.tradingview-widget-container{height:100%;width:100%}
+.tradingview-widget-container__widget{height:calc(100% - 24px);width:100%}
+.tv-attribution{height:24px;display:flex;justify-content:flex-end;align-items:center;padding:0 8px;color:var(--muted);font-size:10px}
+.tv-attribution a{color:var(--pink-soft);text-decoration:none}
+.chart-header{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.chart-symbol-title{font:800 17px Manrope}
+.chart-symbol-code{font-size:10px;color:var(--muted);margin-top:4px}
+.chart-quick-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.chart-quick{width:100%;text-align:left;border:1px solid var(--line);background:var(--panel2);padding:11px 12px;border-radius:11px;color:var(--text)}
+.chart-quick.active,.chart-quick:hover{border-color:var(--pink);background:#311426}
+.chart-quick strong{display:block;font-size:11px}
+.chart-quick span{display:block;color:var(--muted);font-size:9px;margin-top:4px}
+.chart-search-row{display:flex;gap:8px;align-items:center}
+.chart-search-row input{min-width:0;flex:1;background:#0c080d;border:1px solid var(--line);border-radius:10px;padding:10px 12px;color:var(--text);outline:none;font-size:12px}
+.chart-search-row input:focus{border-color:var(--pink)}
+.chart-notice{font-size:11px;line-height:1.65;color:var(--muted);background:#1a111a;border:1px solid var(--line);border-radius:12px;padding:13px 14px}
+.chart-notice strong{color:var(--pink-soft)}
+.chart-source{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:10px;color:var(--muted)}
+@media(max-width:900px){.chart-quick-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.tv-chart-shell{height:570px}}
+@media(max-width:700px){.tv-chart-shell{height:520px;min-height:440px}.chart-header{gap:8px}.chart-symbol-title{font-size:15px}.chart-search-row{flex-wrap:wrap}.chart-search-row input{flex-basis:100%}.chart-search-row button{flex:1}.chart-quick-grid{gap:6px}.chart-quick{padding:10px 9px}}
+:root[data-theme="light"] .chart-control{background:#fff;color:#725d69;border-color:var(--line)}
+:root[data-theme="light"] .chart-control.active,:root[data-theme="light"] .chart-control:hover{background:#f9e3ee;color:#bd1e68;border-color:#d92379}
+:root[data-theme="light"] .chart-quick{background:#fff;color:var(--text)}
+:root[data-theme="light"] .chart-quick.active,:root[data-theme="light"] .chart-quick:hover{background:#faeaf2;border-color:#d92379}
+:root[data-theme="light"] .chart-search-row input{background:#fff;color:var(--text);border-color:var(--line)}
+:root[data-theme="light"] .chart-notice{background:#fff7fb;border-color:var(--line)}
+
 </style>
 </head>
 <body>
@@ -141,8 +175,9 @@
     <div class="brand"><img class="brand-mark" src="/assets/the-trading-yogis-logo.webp" alt="THE TRADING YOGIS logo"><div><div class="brand-name"><span>THE TRADING</span> <span class="accent">YOGIS</span></div><div class="brand-sub">TRADE • TRACK • IMPROVE</div></div></div>
     <div><div class="nav-label">WORKSPACE</div><nav class="nav">
       <button class="active" data-page="dashboard"><span class="nav-icon">◫</span>Dashboard</button>
+      <button data-page="charts"><span class="nav-icon">⌁</span>Live charts</button>
       <button data-page="journal"><span class="nav-icon">▤</span>Trade journal</button>
-      <button data-page="analytics"><span class="nav-icon">⌁</span>Analytics</button>
+      <button data-page="analytics"><span class="nav-icon">▥</span>Analytics</button>
     </nav></div>
     <div class="sidebar-bottom"><div class="user-box"><div class="muted" style="font-size:10px;letter-spacing:1px">SIGNED IN AS</div><div id="userEmail" class="user-email"></div><button id="signOutBtn" class="btn ghost small full">Sign out</button></div></div>
   </aside>
@@ -200,12 +235,35 @@ function applyTheme(theme){
   }
   const meta = document.querySelector('meta[name="theme-color"]');
   if(meta) meta.content = currentTheme === 'dark' ? '#09070b' : '#f7f3f6';
+  if(currentPage==='charts'&&$('tradingViewChart'))loadTradingViewChart();
 }
 let currentUser = null;
 let trades = [];
 let currentPage = 'dashboard';
 let editingId = null;
 let calendarMonth = new Date(new Date().getFullYear(),new Date().getMonth(),1);
+let selectedChartSymbol = 'NSE:NIFTY';
+let selectedChartLabel = 'NIFTY 50';
+let selectedChartInterval = '5';
+const chartQuickSymbols = [
+ {label:'NIFTY 50',symbol:'NSE:NIFTY',group:'INDEX'},
+ {label:'BANK NIFTY',symbol:'NSE:BANKNIFTY',group:'INDEX'},
+ {label:'SENSEX',symbol:'BSE:SENSEX',group:'INDEX'},
+ {label:'INDIA VIX',symbol:'NSE:INDIAVIX',group:'INDEX'},
+ {label:'RELIANCE',symbol:'NSE:RELIANCE',group:'STOCK'},
+ {label:'HDFC BANK',symbol:'NSE:HDFCBANK',group:'STOCK'},
+ {label:'ICICI BANK',symbol:'NSE:ICICIBANK',group:'STOCK'},
+ {label:'INFOSYS',symbol:'NSE:INFY',group:'STOCK'},
+ {label:'TCS',symbol:'NSE:TCS',group:'STOCK'},
+ {label:'SBIN',symbol:'NSE:SBIN',group:'STOCK'},
+ {label:'ITC',symbol:'NSE:ITC',group:'STOCK'},
+ {label:'TATA MOTORS',symbol:'NSE:TATAMOTORS',group:'STOCK'}
+];
+const chartIntervals = [
+ {label:'1m',value:'1'},{label:'5m',value:'5'},{label:'15m',value:'15'},
+ {label:'30m',value:'30'},{label:'1H',value:'60'},{label:'4H',value:'240'},
+ {label:'1D',value:'D'},{label:'1W',value:'W'},{label:'1M',value:'M'}
+];
 const journalFilterState = {search:'',market:'all',side:'all',status:'all',from:'',to:''};
 const money = (n) => new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',maximumFractionDigits:2}).format(Number(n)||0);
 const number = (n) => new Intl.NumberFormat('en-IN',{maximumFractionDigits:2}).format(Number(n)||0);
@@ -300,6 +358,60 @@ function getFilteredTrades(){
   return true;
  }).sort((a,b)=>new Date(b.trade_date)-new Date(a.trade_date));
 }
+function loadTradingViewChart(){
+ const mount=$('tradingViewChart');
+ if(!mount)return;
+ mount.innerHTML='';
+ const outer=document.createElement('div');
+ outer.className='tradingview-widget-container';
+ outer.style.height='100%';outer.style.width='100%';
+ const widget=document.createElement('div');
+ widget.className='tradingview-widget-container__widget';
+ widget.style.height='calc(100% - 24px)';widget.style.width='100%';
+ const attribution=document.createElement('div');
+ attribution.className='tv-attribution';
+ attribution.innerHTML='<a href="https://www.tradingview.com/" target="_blank" rel="noopener noreferrer">Charts by TradingView</a>';
+ outer.append(widget,attribution);
+ const script=document.createElement('script');
+ script.type='text/javascript';script.async=true;
+ script.src='https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js';
+ const dark=currentTheme!=='light';
+ const config={
+  autosize:true,
+  symbol:selectedChartSymbol,
+  interval:selectedChartInterval,
+  timezone:'Asia/Kolkata',
+  theme:dark?'dark':'light',
+  style:'1',
+  locale:'en',
+  backgroundColor:dark?'#09070b':'#fffafd',
+  gridColor:dark?'rgba(255,255,255,0.06)':'rgba(50,25,40,0.08)',
+  withdateranges:true,
+  hide_side_toolbar:false,
+  allow_symbol_change:true,
+  save_image:false,
+  studies:['MASimple@tv-basicstudies','RSI@tv-basicstudies','Volume@tv-basicstudies'],
+  calendar:false,
+  support_host:'https://www.tradingview.com'
+ };
+ script.text=JSON.stringify(config);
+ outer.appendChild(script);
+ mount.appendChild(outer);
+ const open=$('openTradingViewChart');
+ if(open)open.href='https://www.tradingview.com/chart/?symbol='+encodeURIComponent(selectedChartSymbol);
+}
+function renderCharts(){
+ const symbolButtons=chartQuickSymbols.map(s=>'<button class="chart-quick '+(s.symbol===selectedChartSymbol?'active':'')+'" data-chart-symbol="'+s.symbol+'" data-chart-label="'+s.label+'"><strong>'+s.label+'</strong><span>'+s.group+' · '+s.symbol+'</span></button>').join('');
+ const intervalButtons=chartIntervals.map(i=>'<button class="chart-control '+(i.value===selectedChartInterval?'active':'')+'" data-chart-interval="'+i.value+'">'+i.label+'</button>').join('');
+ $('pageContent').innerHTML=
+ '<section class="card"><div class="chart-header"><div><div class="chart-symbol-title">'+esc(selectedChartLabel)+'</div><div class="chart-symbol-code">'+esc(selectedChartSymbol)+' · NSE / BSE market chart</div></div><div class="chart-source"><span class="pill">CHART VIEW</span><span>Powered by TradingView</span></div></div>'+
+ '<div class="chart-controls" style="margin-top:16px">'+intervalButtons+'</div>'+
+ '<div class="chart-search-row" style="margin-top:14px"><input id="chartSymbolInput" value="'+esc(selectedChartSymbol)+'" placeholder="Enter symbol e.g. NSE:RELIANCE" aria-label="TradingView symbol"><button class="btn primary" id="applyChartSymbol" type="button">Load symbol</button><a class="btn ghost" id="openTradingViewChart" href="https://www.tradingview.com/chart/?symbol='+encodeURIComponent(selectedChartSymbol)+'" target="_blank" rel="noopener noreferrer">Open full chart ↗</a></div></section>'+
+ '<section class="card"><div class="card-head"><div><div class="card-title">Quick watchlist</div><div class="card-sub">Choose a market index or a popular Indian stock</div></div><span class="pill">12 symbols</span></div><div class="chart-quick-grid">'+symbolButtons+'</div></section>'+
+ '<section class="card tv-chart-card"><div id="tradingViewChart" class="tv-chart-shell"><div class="empty">Loading chart…</div></div></section>'+
+ '<section class="chart-notice"><strong>Market-data note:</strong> This embedded chart is provided by TradingView. Free website widgets may show delayed or end-of-day exchange data, and symbol availability varies by exchange. Do not use this chart alone for live order execution. We will connect a broker-authorised real-time feed separately.</section>';
+ loadTradingViewChart();
+}
 function renderJournal(){
  const sorted=getFilteredTrades();
  $('pageContent').innerHTML='<section class="card"><div class="journal-toolbar"><div><div class="section-title">All trades</div><div class="section-note">'+sorted.length+' shown · '+trades.length+' total records · P&L after charges</div></div><div class="journal-toolbar-actions"><button class="btn small" id="exportTrades">↓ Export CSV</button><button class="btn primary" id="addTradeInline">＋ Add trade</button></div></div><div class="filter-grid"><input class="filter-control filter-search" id="filterSearch" placeholder="Search symbol, strategy or notes" value="'+esc(journalFilterState.search)+'"><select class="filter-control" id="filterMarket"><option value="all">All markets</option>'+['Equity','Futures','Options','Commodity','Currency'].map(v=>'<option value="'+v+'" '+(journalFilterState.market===v?'selected':'')+'>'+v+'</option>').join('')+'</select><select class="filter-control" id="filterSide"><option value="all">Long & short</option><option value="Long" '+(journalFilterState.side==='Long'?'selected':'')+'>Long</option><option value="Short" '+(journalFilterState.side==='Short'?'selected':'')+'>Short</option></select><select class="filter-control" id="filterStatus"><option value="all">All outcomes</option><option value="open" '+(journalFilterState.status==='open'?'selected':'')+'>Open</option><option value="closed" '+(journalFilterState.status==='closed'?'selected':'')+'>Closed</option><option value="win" '+(journalFilterState.status==='win'?'selected':'')+'>Winning</option><option value="loss" '+(journalFilterState.status==='loss'?'selected':'')+'>Losing</option></select><input class="filter-control" id="filterFrom" type="date" aria-label="From date" value="'+journalFilterState.from+'"><input class="filter-control" id="filterTo" type="date" aria-label="To date" value="'+journalFilterState.to+'"></div>'+
@@ -340,9 +452,9 @@ function renderAnalytics(){
 }
 function renderPage(){
  document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===currentPage));
- const map={dashboard:['YOUR PERFORMANCE, AT A GLANCE','Trading dashboard'],journal:['REVIEW EVERY TRADE','Trade journal'],analytics:['UNDERSTAND YOUR EDGE','Analytics']};
+ const map={dashboard:['YOUR PERFORMANCE, AT A GLANCE','Trading dashboard'],charts:['INDIAN MARKET CHARTS','Live charts'],journal:['REVIEW EVERY TRADE','Trade journal'],analytics:['UNDERSTAND YOUR EDGE','Analytics']};
  $('pageEyebrow').textContent=map[currentPage][0];$('pageTitle').textContent=map[currentPage][1];
- if(currentPage==='journal')renderJournal();else if(currentPage==='analytics')renderAnalytics();else renderDashboard();
+ if(currentPage==='charts')renderCharts();else if(currentPage==='journal')renderJournal();else if(currentPage==='analytics')renderAnalytics();else renderDashboard();
 }
 function openModal(trade=null){
  editingId=trade?trade.id:null;$('modalTitle').textContent=trade?'Edit trade':'Add a trade';$('saveTradeBtn').textContent=trade?'Update trade':'Save trade';$('tradeForm').reset();
@@ -407,6 +519,23 @@ $('signUpBtn').addEventListener('click',async()=>{
 });
 $('signOutBtn').addEventListener('click',async()=>{await db.auth.signOut();showAuth();});
 $('themeToggle').addEventListener('click',()=>applyTheme(currentTheme==='dark'?'light':'dark'));
+$('pageContent').addEventListener('click',e=>{
+ const symbolButton=e.target.closest('[data-chart-symbol]');
+ if(symbolButton){
+  selectedChartSymbol=symbolButton.dataset.chartSymbol;
+  selectedChartLabel=symbolButton.dataset.chartLabel;
+  renderCharts();return;
+ }
+ const intervalButton=e.target.closest('[data-chart-interval]');
+ if(intervalButton){selectedChartInterval=intervalButton.dataset.chartInterval;renderCharts();return;}
+ if(e.target.closest('#applyChartSymbol')){
+  const input=$('chartSymbolInput');
+  let candidate=(input?.value||'').trim().toUpperCase().replace(/\\s+/g,'');
+  if(candidate&&!candidate.includes(':'))candidate='NSE:'+candidate;
+  if(!/^[A-Z0-9._-]+:[A-Z0-9._-]+$/.test(candidate)){alert('Enter a valid symbol, for example NSE:RELIANCE or BSE:SENSEX.');return;}
+  selectedChartSymbol=candidate;selectedChartLabel=candidate.split(':')[1];renderCharts();
+ }
+});
 applyTheme(currentTheme);
 document.querySelectorAll('.nav button').forEach(b=>b.addEventListener('click',()=>{currentPage=b.dataset.page;renderPage();}));
 $('addTradeTop').addEventListener('click',()=>openModal());$('closeModal').addEventListener('click',closeModal);$('cancelModal').addEventListener('click',closeModal);$('tradeForm').addEventListener('submit',saveTrade);
