@@ -184,6 +184,16 @@
 .broker-empty{padding:20px;color:var(--muted);font-size:12px;text-align:center}
 .broker-notice{padding:11px 13px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);color:var(--muted);font-size:11px;line-height:1.65}
 @media(max-width:760px){.broker-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.broker-actions{margin-left:0;width:100%}}
+
+.coach-intro{display:flex;gap:14px;align-items:flex-start}
+.coach-mark{width:48px;height:48px;flex:0 0 48px;border-radius:14px;background:#351328;color:#ff8bc2;display:grid;place-items:center;font-size:23px;border:1px solid #65304d}
+.coach-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:16px}
+.coach-output{white-space:pre-wrap;line-height:1.85;font-size:13px;color:var(--text);overflow-wrap:anywhere}
+.coach-result-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.coach-focus{width:100%;min-height:84px;resize:vertical;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);color:var(--text);font-size:12px}
+.coach-focus::placeholder{color:var(--muted)}
+@media(max-width:760px){.coach-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
+:root[data-theme="light"] .coach-mark{background:#fbe3ef;color:#bd1e68;border-color:#f0c5d9}
 </style>
 </head>
 <body>
@@ -208,6 +218,7 @@
       <button class="active" data-page="dashboard"><span class="nav-icon">◫</span>Dashboard</button>
       <button data-page="charts"><span class="nav-icon">⌁</span>Live charts</button>
       <button data-page="zerodha"><span class="nav-icon">↗</span>Zerodha</button>
+      <button data-page="coach"><span class="nav-icon">✧</span>AI Coach</button>
       <button data-page="journal"><span class="nav-icon">▤</span>Trade journal</button>
       <button data-page="analytics"><span class="nav-icon">▥</span>Analytics</button>
     </nav></div>
@@ -280,6 +291,9 @@ let kiteNotice = '';
 let kiteAutoRefreshTimer = null;
 let kiteRefreshInFlight = false;
 let kiteLastUpdatedAt = null;
+let coachResult = null;
+let coachMessage = '';
+let coachLoading = false;
 let currentPage = 'dashboard';
 let editingId = null;
 let calendarMonth = new Date(new Date().getFullYear(),new Date().getMonth(),1);
@@ -552,7 +566,7 @@ async function loadBrokerDataForApp(){
   }
  }catch(error){ /* Broker access is optional; keep the manual journal usable. */ }
  await loadBrokerFills();
- if(['dashboard','journal','zerodha'].includes(currentPage))renderPage();
+ if(['dashboard','journal','zerodha','coach'].includes(currentPage))renderPage();
 }
 async function kiteCall(action,method='GET'){
  const {data,error}=await db.auth.getSession();
@@ -682,12 +696,72 @@ async function disconnectZerodha(){
  renderZerodhaUI();
 }
 
+function renderCoach(){
+ const completed=closed();
+ const wins=completed.filter(t=>pnl(t)>0);
+ const winRate=completed.length?wins.length/completed.length*100:0;
+ const disabled=completed.length===0||coachLoading;
+ const output=coachResult?'<section class="card"><div class="coach-result-head"><div><div class="card-title">Your journal review</div><div class="card-sub">Generated '+esc(new Date(coachResult.generatedAt).toLocaleString('en-IN'))+' · '+esc(coachResult.provider||'AI')+'</div></div><span class="pill">AI REVIEW</span></div><div id="coachAnalysis" class="coach-output" style="margin-top:15px"></div></section>':'';
+ $('pageContent').innerHTML=
+  '<section class="card"><div class="coach-intro"><div class="coach-mark">✧</div><div><div class="card-title">Your personal AI trading coach</div><div class="card-sub" style="line-height:1.8;margin-top:6px">It reviews your own completed trades to find what is working, where you are losing discipline, and what to improve next. It uses evidence from your journal—not market predictions.</div></div></div>'+
+  '<div class="coach-metrics">'+
+   '<div class="broker-stat"><div class="broker-stat-label">Manual journal records</div><div class="broker-stat-value">'+number(trades.length)+'</div></div>'+
+   '<div class="broker-stat"><div class="broker-stat-label">Completed trades</div><div class="broker-stat-value">'+number(completed.length)+'</div></div>'+
+   '<div class="broker-stat"><div class="broker-stat-label">Win rate</div><div class="broker-stat-value">'+(completed.length?number(winRate)+'%':'—')+'</div></div>'+
+   '<div class="broker-stat"><div class="broker-stat-label">Zerodha fills saved</div><div class="broker-stat-value">'+number(kiteFills.length)+'</div></div>'+
+  '</div>'+
+  (completed.length===0?'<div class="broker-notice" style="margin-top:15px"><strong>Journal data needed.</strong> Right now there are no completed trades in your manual journal. Your '+number(kiteFills.length)+' Zerodha fills are individual executions, not paired entry-and-exit trades, so they cannot prove your win rate or trading mistakes. Add a completed trade with its entry, exit, quantity, charges, stop loss, strategy and notes. The Coach will become available after your first closed trade; 5–10 closed trades are better for spotting patterns.</div>':'<div class="broker-notice" style="margin-top:15px">'+(completed.length<10?'You have a small sample of '+completed.length+' completed trades. The Coach will give early observations and clearly mark low-confidence patterns. Add more trades before treating any trend as reliable.':'The Coach will compare your winners and losers, strategy, timeframe, risk and journal notes.')+'</div>')+
+  '<div class="field" style="margin-top:16px"><label for="coachFocusQuestion">WHAT WOULD YOU LIKE THE COACH TO FOCUS ON? (OPTIONAL)</label><textarea id="coachFocusQuestion" class="coach-focus" placeholder="Example: Why do I give back profits? Am I exiting winners too early? Which strategy is working best?"></textarea></div>'+
+  '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px"><button id="runCoachReview" class="btn primary" type="button" '+(disabled?'disabled':'')+'>'+(coachLoading?'Reviewing your journal…':'✧ Analyse my journal')+'</button><button class="btn ghost small" data-goto="journal" type="button">Open Trade Journal</button></div>'+
+  '<div class="broker-notice" style="margin-top:13px">AI runs only when you press Analyse. Requests use Vercel AI Gateway credits and may incur usage charges. Journal data is sent securely to the Vertex AI provider with the Zero Data Retention setting enabled. Limit: 4 reviews per hour.</div>'+
+  '<div id="coachMessage" class="message '+(coachMessage?'':'hidden')+'" style="margin-top:10px"></div></section>'+output;
+ const target=$('coachAnalysis');
+ if(target&&coachResult)target.textContent=coachResult.analysis||'';
+ const message=$('coachMessage');
+ if(message&&coachMessage)message.textContent=coachMessage;
+}
+async function runCoachReview(){
+ if(coachLoading)return;
+ if(closed().length===0){
+  coachMessage='Add at least one completed trade to your manual journal before requesting an AI review.';
+  renderCoach();return;
+ }
+ const button=$('runCoachReview');
+ if(button){button.disabled=true;button.textContent='Reviewing your journal…';}
+ coachLoading=true;coachMessage='Sending your saved journal for a private review…';renderCoach();
+ try{
+  const {data,error}=await db.auth.getSession();
+  const token=data?.session?.access_token;
+  if(error||!token)throw new Error('Please sign in again to use the AI Coach.');
+  const question=$('coachFocusQuestion')?.value?.trim()||'';
+  const response=await fetch('/api/trade-coach',{
+   method:'POST',
+   headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},
+   body:JSON.stringify({focusQuestion:question})
+  });
+  const result=await response.json().catch(()=>({}));
+  if(!response.ok){
+   const detail=result.error||'The AI Coach could not complete your review.';
+   if(result.metrics?.closedTrades===0)throw new Error(detail);
+   if(response.status===402)throw new Error('AI Gateway credits are unavailable or the team needs to complete billing verification. '+detail);
+   throw new Error(detail);
+  }
+  coachResult=result;
+  coachMessage='Review complete. Use the evidence and test the suggested habits; do not treat this as a guaranteed trading strategy.';
+ }catch(error){
+  coachMessage=error instanceof Error?error.message:'The AI Coach could not complete your review.';
+ }finally{
+  coachLoading=false;
+  renderCoach();
+ }
+}
+
 function renderPage(){
  if(!['dashboard','journal','zerodha'].includes(currentPage))stopKiteAutoRefresh();
  document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===currentPage));
- const map={dashboard:['YOUR PERFORMANCE, AT A GLANCE','Trading dashboard'],charts:['INDIAN MARKET CHARTS','Live charts'],zerodha:['BROKER CONNECTION','Zerodha account'],journal:['REVIEW EVERY TRADE','Trade journal'],analytics:['UNDERSTAND YOUR EDGE','Analytics']};
+ const map={dashboard:['YOUR PERFORMANCE, AT A GLANCE','Trading dashboard'],charts:['INDIAN MARKET CHARTS','Live charts'],zerodha:['BROKER CONNECTION','Zerodha account'],coach:['PERSONALISED JOURNAL FEEDBACK','AI Trade Coach'],journal:['REVIEW EVERY TRADE','Trade journal'],analytics:['UNDERSTAND YOUR EDGE','Analytics']};
  $('pageEyebrow').textContent=map[currentPage][0];$('pageTitle').textContent=map[currentPage][1];
- if(currentPage==='charts')renderCharts();else if(currentPage==='zerodha')renderZerodha();else if(currentPage==='journal')renderJournal();else if(currentPage==='analytics')renderAnalytics();else renderDashboard();
+ if(currentPage==='charts')renderCharts();else if(currentPage==='zerodha')renderZerodha();else if(currentPage==='coach')renderCoach();else if(currentPage==='journal')renderJournal();else if(currentPage==='analytics')renderAnalytics();else renderDashboard();
  if(['dashboard','journal','zerodha'].includes(currentPage))startKiteAutoRefresh();
 }
 function openModal(trade=null){
@@ -754,6 +828,7 @@ $('signUpBtn').addEventListener('click',async()=>{
 $('signOutBtn').addEventListener('click',async()=>{await db.auth.signOut();showAuth();});
 $('themeToggle').addEventListener('click',()=>applyTheme(currentTheme==='dark'?'light':'dark'));
 $('pageContent').addEventListener('click',async e=>{
+ if(e.target.closest('#runCoachReview')){await runCoachReview();return;}
  if(e.target.closest('#connectZerodha')){await connectZerodha();return;}
  if(e.target.closest('#refreshKiteData')){await refreshZerodhaData();return;}
  if(e.target.closest('#disconnectZerodha')){await disconnectZerodha();return;}
