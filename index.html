@@ -387,8 +387,11 @@ async function saveTrade(e){
 }
 async function deleteTrade(id){
  if(!confirm('Delete this trade from your journal? This cannot be undone.'))return;
- const {error}=await db.from('trades').delete().eq('id',id);
- if(error){alert('Could not delete trade: '+error.message);return;}await loadTrades();
+ const trade=trades.find(t=>t.id===id);
+ const {error}=await db.from('trades').delete().eq('id',id).eq('user_id',currentUser.id);
+ if(error){alert('Could not delete trade: '+error.message);return;}
+ if(trade?.screenshot_path)await db.storage.from('trade-screenshots').remove([trade.screenshot_path]);
+ await loadTrades();
 }
 $('authForm').addEventListener('submit',async(e)=>{
  e.preventDefault();const email=$('authEmail').value.trim(),password=$('authPassword').value;const b=$('signInBtn');b.disabled=true;setMessage($('authMessage'),'Signing in…');
