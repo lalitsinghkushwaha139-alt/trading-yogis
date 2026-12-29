@@ -36,11 +36,11 @@ public class AuthController {
 
     public AuthController(
             AuthService authService,
-            @Value("\${app.security.refresh-cookie.name:TY_REFRESH}") String refreshCookieName,
-            @Value("\${app.security.refresh-cookie.secure:false}") boolean refreshCookieSecure,
-            @Value("\${app.security.refresh-cookie.same-site:Lax}") String refreshCookieSameSite,
-            @Value("\${app.security.refresh-token-days:14}") long refreshTokenDays,
-            @Value("\${app.cors.allowed-origin}") String frontendOrigin) {
+            @Value("${app.security.refresh-cookie.name:TY_REFRESH}") String refreshCookieName,
+            @Value("${app.security.refresh-cookie.secure:false}") boolean refreshCookieSecure,
+            @Value("${app.security.refresh-cookie.same-site:Lax}") String refreshCookieSameSite,
+            @Value("${app.security.refresh-token-days:14}") long refreshTokenDays,
+            @Value("${app.cors.allowed-origin}") String frontendOrigin) {
         this.authService = authService;
         this.refreshCookieName = refreshCookieName;
         this.refreshCookieSecure = refreshCookieSecure;
