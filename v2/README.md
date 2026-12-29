@@ -18,6 +18,17 @@ V2 is isolated under `v2/` and on dedicated Git branches. The V1 app at the repo
 - Session expiry tracked to the documented 6 AM IST expiry.
 - Read-only in this phase: no order placement, modification or cancellation.
 
+## Phase 4 — Trading intelligence
+- The V2 dashboard, broker-execution journal, analytics and trade-coach views use actual Zerodha snapshots.
+- Portfolio auto-sync runs every 60 seconds during weekday Indian cash-market hours while the V2 browser tab is visible.
+- The backend refreshes one latest snapshot per IST trading day instead of inserting a duplicate row on every auto-sync.
+- P&L thresholds and browser alerts are evaluated from the broker's returned position data; alert thresholds are stored in that browser for the signed-in account.
+- Trade-coach signals are locally calculated from executed trades. The UI can copy the verified trade context for a deeper ChatGPT review; it does not pretend that a paid LLM is running inside the app.
+- This phase does not place, modify or cancel orders, and browser notifications require the app to remain open.
+
+### Market-data entitlement
+The free Kite Connect Personal plan provides order and portfolio access but not live market quotes or historical candles. True tick-by-tick quotes over Kite WebSockets require the paid Kite Connect plan. Phase 4 therefore labels its 60-second portfolio polling separately from live quote streaming.
+
 ## Backend environment variables
 
 Set these as encrypted environment variables in the Vercel backend project only. Never commit or share the values:
