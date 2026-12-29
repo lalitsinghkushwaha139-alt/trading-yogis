@@ -22,8 +22,8 @@ public class JwtTokenService {
 
     public JwtTokenService(
             JwtEncoder jwtEncoder,
-            @Value("\${app.security.jwt.issuer}") String issuer,
-            @Value("\${app.security.jwt.access-token-minutes:15}") long accessTokenMinutes) {
+            @Value("${app.security.jwt.issuer}") String issuer,
+            @Value("${app.security.jwt.access-token-minutes:15}") long accessTokenMinutes) {
         this.jwtEncoder = jwtEncoder;
         this.issuer = issuer;
         this.accessTokenLifetime = Duration.ofMinutes(accessTokenMinutes);
