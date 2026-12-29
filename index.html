@@ -194,6 +194,9 @@
 .coach-focus::placeholder{color:var(--muted)}
 .coach-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
 .coach-tag{font-size:10px;color:var(--pink-soft);font-weight:700;letter-spacing:.5px}
+.history-import-controls{display:flex;gap:9px;align-items:center;flex-wrap:wrap;margin-top:14px}
+.history-file-input{min-width:220px;max-width:100%;padding:9px;border:1px dashed var(--line);border-radius:10px;background:var(--panel2);color:var(--muted);font-size:11px}
+.history-import-message{font-size:11px;line-height:1.6;color:var(--pink-soft);margin-top:9px}
 @media(max-width:760px){.coach-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
 :root[data-theme="light"] .coach-mark{background:#fbe3ef;color:#bd1e68;border-color:#f0c5d9}
 </style>
@@ -296,6 +299,8 @@ let kiteLastUpdatedAt = null;
 let coachResult = null;
 let coachMessage = '';
 let coachFocusQuestion = '';
+let historyImportMessage = '';
+let historyImportBusy = false;
 let currentPage = 'dashboard';
 let editingId = null;
 let calendarMonth = new Date(new Date().getFullYear(),new Date().getMonth(),1);
@@ -505,6 +510,107 @@ function renderJournal(){
  '<section class="card"><div class="card-title">A useful journal habit</div><div class="card-sub" style="line-height:1.7;margin-top:8px">Record the reason for every entry, your planned stop loss, and one lesson after the trade closes. Consistent notes make your statistics more useful over time.</div></section>'+
  renderKiteFillsSection();
 }
+function renderHistoricalImportCard(){
+ const historical=kiteFills.filter(fill=>String(fill.trade_id||'').startsWith('HISTORICAL:')).length;
+ return '<section class="card"><div class="card-head"><div><div class="card-title">Import historical Zerodha Tradebook</div><div class="card-sub">Bring older fills into this journal from an official Console CSV export.</div></div><span class="pill">HISTORY IMPORT</span></div>'+
+  '<div class="broker-notice">In Zerodha Console, open Reports → Tradebook, select a segment and date range (up to 365 days), then download as <strong>CSV</strong>. Import each segment file separately if you trade Equity, F&O, Currency or Commodity.</div>'+
+  '<div class="history-import-controls"><input id="historicalTradebookFile" class="history-file-input" type="file" accept=".csv,text/csv" '+(historyImportBusy?'disabled':'')+'><a class="btn ghost small" href="https://console.zerodha.com/reports/tradebook" target="_blank" rel="noopener">Open Zerodha Console</a></div>'+
+  '<div class="card-sub" style="margin-top:9px">'+number(historical)+' historical fills already saved · Importing the same CSV again will update existing rows instead of duplicating them.</div>'+
+  '<div id="historyImportMessage" class="history-import-message">'+esc(historyImportMessage||'CSV only for now. Use the original Console download without editing its headers.')+'</div>'+
+  '<div class="broker-notice" style="margin-top:10px">The import preserves individual executions. It does not guess round-trip trades or charges from a fill-only file, so imported executions stay separate from manual journal P&L.</div></section>';
+}
+function parseCsvRows(text){
+ const rows=[];let row=[],field='',quoted=false;
+ for(let i=0;i<text.length;i++){
+  const ch=text[i];
+  if(quoted){
+   if(ch==='"'&&text[i+1]==='"'){field+='"';i++;}
+   else if(ch==='"')quoted=false;
+   else field+=ch;
+  }else if(ch==='"')quoted=true;
+  else if(ch===','){row.push(field);field='';}
+  else if(ch==='\n'){row.push(field);rows.push(row);row=[];field='';}
+  else if(ch!=='\r')field+=ch;
+ }
+ if(field.length||row.length){row.push(field);rows.push(row);}
+ return rows;
+}
+function tradebookDate(value){
+ const raw=String(value||'').trim();
+ if(/^\d{4}-\d{2}-\d{2}$/.test(raw))return raw;
+ let match=raw.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})$/);
+ if(match){const d=match[1].padStart(2,'0'),m=match[2].padStart(2,'0'),y=match[3];return y+'-'+m+'-'+d;}
+ match=raw.match(/^(\d{1,2})-([A-Za-z]{3})-(\d{4})$/);
+ if(match){const m=({jan:'01',feb:'02',mar:'03',apr:'04',may:'05',jun:'06',jul:'07',aug:'08',sep:'09',oct:'10',nov:'11',dec:'12'})[match[2].toLowerCase()];if(m)return match[3]+'-'+m+'-'+match[1].padStart(2,'0');}
+ return '';
+}
+function parseZerodhaTradebook(text){
+ const rows=parseCsvRows(text.replace(/^\uFEFF/,''));
+ const normalize=value=>String(value||'').trim().toLowerCase().replace(/[^a-z0-9]/g,'');
+ let headerAt=-1,headers=[];
+ for(let i=0;i<Math.min(rows.length,25);i++){
+  const candidate=rows[i].map(normalize);
+  if(candidate.includes('tradedate')&&candidate.includes('tradetype')&&candidate.includes('quantity')&&candidate.includes('price')&&(candidate.includes('symbol')||candidate.includes('tradingsymbol'))){headerAt=i;headers=candidate;break;}
+ }
+ if(headerAt<0)throw new Error('CSV headers not recognised. Download Tradebook CSV from Zerodha Console, not the P&L report.');
+ const col=(...names)=>{for(const n of names){const i=headers.indexOf(n);if(i>=0)return i;}return -1;};
+ const idx={
+  symbol:col('symbol','tradingsymbol'),date:col('tradedate'),exchange:col('exchange'),
+  segment:col('segment'),series:col('series'),type:col('tradetype'),quantity:col('quantity'),
+  price:col('price'),tradeId:col('tradeid'),orderId:col('orderid'),time:col('orderexecutiontime'),
+  isin:col('isin'),auction:col('auction')
+ };
+ const required=['symbol','date','type','quantity','price','tradeId'];
+ const missing=required.filter(k=>idx[k]<0);
+ if(missing.length)throw new Error('CSV is missing required columns: '+missing.join(', '));
+ const out=[],seen=new Set();let rejected=0;
+ for(const cells of rows.slice(headerAt+1)){
+  if(!cells.some(v=>String(v||'').trim()))continue;
+  const get=k=>idx[k]>=0?String(cells[idx[k]]??'').trim():'';
+  const symbol=get('symbol').toUpperCase();
+  const date=tradebookDate(get('date'));
+  const type=get('type').toUpperCase();
+  const tradeType=type==='BUY'||type==='B'?'BUY':type==='SELL'||type==='S'?'SELL':'';
+  const quantity=Number(get('quantity').replace(/,/g,''));
+  const price=Number(get('price').replace(/[₹,\s]/g,''));
+  const tradeId=get('tradeId');
+  if(!symbol||!date||!tradeType||!tradeId||!Number.isFinite(quantity)||quantity<=0||!Number.isFinite(price)||price<0){rejected++;continue;}
+  const exchange=get('exchange').toUpperCase(),segment=get('segment').toUpperCase();
+  const dedupe=[exchange,segment,tradeId].join('|');
+  if(seen.has(dedupe))continue;seen.add(dedupe);
+  out.push({
+   symbol,trade_date:date,exchange,segment,series:get('series').toUpperCase(),trade_type:tradeType,
+   quantity,price,trade_id:tradeId,order_id:get('orderId')||null,
+   order_execution_time:get('time')||null,isin:get('isin')||null,auction:get('auction')||null
+  });
+ }
+ return {rows:out,rejected};
+}
+async function importHistoricalTradebook(file){
+ if(historyImportBusy)return;
+ if(!file||!file.name.toLowerCase().endsWith('.csv')){historyImportMessage='Please choose a CSV file downloaded from Zerodha Console.';renderJournal();return;}
+ if(file.size>15*1024*1024){historyImportMessage='This CSV is larger than 15 MB. Export a shorter date range or one segment at a time.';renderJournal();return;}
+ historyImportBusy=true;historyImportMessage='Reading '+file.name+'…';renderJournal();
+ try{
+  const parsed=parseZerodhaTradebook(await file.text());
+  if(!parsed.rows.length)throw new Error('No valid executions found in this file.');
+  let imported=0;
+  for(let offset=0;offset<parsed.rows.length;offset+=200){
+   const batch=parsed.rows.slice(offset,offset+200);
+   const response=await kiteCall('import-history','POST',{rows:batch});
+   imported+=Number(response.imported||0);
+   historyImportMessage='Importing… '+Math.min(offset+batch.length,parsed.rows.length)+' / '+parsed.rows.length+' rows checked.';
+   const status=$('historyImportMessage');if(status)status.textContent=historyImportMessage;
+  }
+  await loadBrokerFills();
+  historyImportMessage='Import complete: '+number(imported)+' historical execution rows saved. '+number(parsed.rejected)+' invalid/blank rows skipped. Re-imports are safe and will not duplicate fills.';
+ }catch(error){
+  historyImportMessage=error instanceof Error?error.message:'Could not import this CSV.';
+ }finally{
+  historyImportBusy=false;renderJournal();
+ }
+}
+
 function renderKiteFillsSection(){
  const q=journalFilterState.search.trim().toLowerCase();
  const filtered=kiteFills.filter(fill=>{
@@ -518,9 +624,9 @@ function renderKiteFillsSection(){
  });
  return '<section class="card"><div class="card-head"><div><div class="card-title">Zerodha executions</div><div class="card-sub">'+filtered.length+' imported fills · '+kiteFills.length+' saved · broker records kept separate from manual trades</div></div><span class="pill">KITE IMPORT</span></div>'+
   (filtered.length?'<div class="broker-table-wrap"><table class="broker-table"><thead><tr><th>Date / time</th><th>Symbol</th><th>Side</th><th>Exchange</th><th>Product</th><th>Qty</th><th>Avg price</th><th>Trade ID</th></tr></thead><tbody>'+
-   filtered.slice(0,250).map(fill=>'<tr><td>'+dateText(fill.trade_date)+'<div class="subline">'+esc(fill.fill_timestamp||'')+'</div></td><td><b>'+esc(fill.tradingsymbol)+'</b></td><td><span class="pill '+(fill.transaction_type==='SELL'?'short':'')+'">'+esc(fill.transaction_type)+'</span></td><td>'+esc(fill.exchange||'—')+'</td><td>'+esc(fill.product||'—')+'</td><td>'+number(fill.quantity)+'</td><td>'+money(fill.average_price)+'</td><td>'+esc(fill.trade_id)+'</td></tr>').join('')+
+   filtered.slice(0,250).map(fill=>{const historical=String(fill.trade_id||'').startsWith('HISTORICAL:');return '<tr><td>'+dateText(fill.trade_date)+'<div class="subline">'+esc(fill.fill_timestamp||'')+'</div></td><td><b>'+esc(fill.tradingsymbol)+'</b></td><td><span class="pill '+(fill.transaction_type==='SELL'?'short':'')+'">'+esc(fill.transaction_type)+'</span></td><td>'+esc(fill.exchange||'—')+'</td><td>'+esc(fill.product||'—')+'</td><td>'+number(fill.quantity)+'</td><td>'+money(fill.average_price)+'</td><td>'+esc(historical?String(fill.trade_id).replace(/^HISTORICAL:/,''):fill.trade_id)+(historical?' <span class="pill">HISTORY</span>':'')+'</td></tr>';}).join('')+
    '</tbody></table></div>':'<div class="broker-empty">No Zerodha executions have been synced yet. Keep the app connected during a trading day; new fills will be imported automatically.</div>')+
-  '<div class="broker-notice" style="margin-top:12px">Each row is an individual exchange execution (partial fills can create multiple rows). These rows are not paired into completed buy/sell trades, so they are not added to manual journal win-rate or P&L calculations.</div></section>';
+  '<div class="broker-notice" style="margin-top:12px">Each row is an individual exchange execution (partial fills can create multiple rows). Live executions sync from Kite each day; historical rows are marked HISTORY. These fills are not paired into completed buy/sell trades, so they are not added to manual journal win-rate or P&L calculations.</div></section>';
 }
 function equityCurveMarkup(){
  const rows=closed().slice().sort((a,b)=>{
@@ -554,8 +660,16 @@ function renderAnalytics(){
  '<section class="card"><div class="card-title">How to read these numbers</div><div class="card-sub" style="line-height:1.8;margin-top:8px">Profit factor compares gross winning trade profits with absolute losing trade losses. Expectancy is the average realised P&L per closed trade. These are historical journal statistics, not forecasts or guarantees.</div></section>';
 }
 async function loadBrokerFills(){
- const fillsResult=await db.from('kite_trade_fills').select('*').order('trade_date',{ascending:false}).order('fill_timestamp',{ascending:false}).limit(500);
- if(!fillsResult.error)kiteFills=fillsResult.data||[];
+ const all=[];let loadError=null;
+ for(let offset=0;offset<10000;offset+=1000){
+  const result=await db.from('kite_trade_fills').select('*')
+   .order('trade_date',{ascending:false}).order('fill_timestamp',{ascending:false})
+   .range(offset,offset+999);
+  if(result.error){loadError=result.error;break;}
+  all.push(...(result.data||[]));
+  if((result.data||[]).length<1000)break;
+ }
+ if(!loadError)kiteFills=all;
  const snapshotResult=await db.from('kite_daily_snapshots').select('*').order('trade_date',{ascending:false}).limit(1).maybeSingle();
  if(!snapshotResult.error)kiteDailySnapshot=snapshotResult.data||null;
 }
@@ -570,17 +684,18 @@ async function loadBrokerDataForApp(){
  await loadBrokerFills();
  if(['dashboard','journal','zerodha','coach'].includes(currentPage))renderPage();
 }
-async function kiteCall(action,method='GET'){
- const {data,error}=await db.auth.getSession();
- const token=data?.session?.access_token;
- if(error||!token)throw new Error('Please sign in again.');
- const response=await fetch(KITE_FUNCTION_URL+'?action='+encodeURIComponent(action),{
-  method,
-  headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Authorization:'Bearer '+token,'Content-Type':'application/json'}
- });
- const result=await response.json().catch(()=>({}));
- if(!response.ok)throw new Error(result.error||'Zerodha request failed.');
- return result;
+async function kiteCall(action,method='GET',payload=null){
+  const {data,error}=await db.auth.getSession();
+  const token=data?.session?.access_token;
+  if(error||!token)throw new Error('Please sign in again.');
+  const response=await fetch(KITE_FUNCTION_URL+'?action='+encodeURIComponent(action),{
+   method,
+   headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Authorization:'Bearer '+token,'Content-Type':'application/json'},
+   ...(payload?{body:JSON.stringify(payload)}:{})
+  });
+  const result=await response.json().catch(()=>({}));
+  if(!response.ok)throw new Error(result.error||'Zerodha request failed.');
+  return result;
 }
 function brokerTable(rows,headers,rowBuilder,emptyText){
  return '<div class="broker-table-wrap">'+(rows.length?
@@ -654,7 +769,7 @@ function renderZerodhaUI(){
  const holdingTable=brokerTable(holdings,['SYMBOL','QTY','AVG PRICE','LAST PRICE','P&L'],h=>'<tr><td><b>'+esc(h.tradingsymbol)+'</b></td><td>'+number(h.quantity)+'</td><td>'+money(h.average_price)+'</td><td>'+money(h.last_price)+'</td><td>'+money(h.pnl)+'</td></tr>','No holdings returned by Zerodha.');
  const positionTable=brokerTable(openPositions,['SYMBOL','PRODUCT','QTY','AVG PRICE','P&L'],p=>'<tr><td><b>'+esc(p.tradingsymbol||'—')+'</b></td><td>'+esc(p.product||'—')+'</td><td>'+number(p.quantity)+'</td><td>'+money(p.average_price)+'</td><td>'+money(p.pnl)+'</td></tr>','No open positions right now.');
  const executionTable=brokerTable(executions.slice(0,10),['TIME','SYMBOL','SIDE','QTY','AVG PRICE'],t=>'<tr><td>'+esc(t.fill_timestamp||'—')+'</td><td><b>'+esc(t.tradingsymbol||'—')+'</b></td><td>'+esc(t.transaction_type||'—')+'</td><td>'+number(t.quantity)+'</td><td>'+money(t.average_price)+'</td></tr>','No executed trades returned for this session.');
- snapshot.innerHTML='<section class="broker-notice">Auto-refresh is on: latest account snapshot is checked every 15 seconds while this page is open. '+(kiteLastUpdatedAt?'Last updated '+esc(kiteLastUpdatedAt.toLocaleTimeString('en-IN'))+'.':'Waiting for first update.')+' This is periodic API refresh, not tick-by-tick live market data.</section>'+
+ snapshot.innerHTML='<section class="broker-notice">Auto-refresh is on: latest account snapshot is checked every 15 seconds while this page is open. A server-side backup sync also runs at 4:05 PM IST on weekdays when you have connected Zerodha in Trading Yogis that day. '+(kiteLastUpdatedAt?'Last updated '+esc(kiteLastUpdatedAt.toLocaleTimeString('en-IN'))+'.':'Waiting for first update.')+' This is periodic API refresh, not tick-by-tick live market data.</section>'+
   stats+
   '<section class="card"><div class="card-head"><div><div class="card-title">Holdings</div><div class="card-sub">Broker portfolio snapshot</div></div></div>'+holdingTable+'</section>'+
   '<section class="card"><div class="card-head"><div><div class="card-title">Open positions</div><div class="card-sub">Net positions currently returned by Zerodha</div></div></div>'+positionTable+'</section>'+
@@ -1023,9 +1138,12 @@ document.addEventListener('visibilitychange',()=>{
 $('pageContent').addEventListener('input',e=>{
  if(e.target.id==='filterSearch'){journalFilterState.search=e.target.value;renderJournal();const search=$('filterSearch');search.focus();search.setSelectionRange(search.value.length,search.value.length);}
 });
-$('pageContent').addEventListener('change',e=>{
- const keys={filterMarket:'market',filterSide:'side',filterStatus:'status',filterFrom:'from',filterTo:'to'};
- if(keys[e.target.id]){journalFilterState[keys[e.target.id]]=e.target.value;renderJournal();}
+$('pageContent').addEventListener('change',async e=>{
+  if(e.target.id==='historicalTradebookFile'){
+   const file=e.target.files?.[0];if(file)await importHistoricalTradebook(file);return;
+  }
+  const keys={filterMarket:'market',filterSide:'side',filterStatus:'status',filterFrom:'from',filterTo:'to'};
+  if(keys[e.target.id]){journalFilterState[keys[e.target.id]]=e.target.value;renderJournal();}
 });
 $('pageContent').addEventListener('click',async e=>{
  if(e.target.closest('#exportTrades')){exportTradesCsv();return;}
