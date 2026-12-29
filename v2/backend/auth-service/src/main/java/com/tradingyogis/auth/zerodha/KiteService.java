@@ -11,7 +11,7 @@ import java.util.HexFormat;
 import java.util.UUID;
 
 import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -35,7 +35,7 @@ public class KiteService {
     private final KiteSyncSnapshotRepository snapshots;
     private final KiteTokenCipher cipher;
     private final RestClient client;
-    private final ObjectMapper mapper;
+    private final JsonMapper mapper;
     private final String apiKey;
     private final String apiSecret;
     private final String redirectUri;
@@ -47,7 +47,7 @@ public class KiteService {
             KiteSyncSnapshotRepository snapshots,
             KiteTokenCipher cipher,
             RestClient.Builder restClientBuilder,
-            ObjectMapper mapper,
+            JsonMapper mapper,
             @Value("${app.zerodha.api-key:}") String apiKey,
             @Value("${app.zerodha.api-secret:}") String apiSecret,
             @Value("${app.zerodha.redirect-uri:}") String redirectUri,
