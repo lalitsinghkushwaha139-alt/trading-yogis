@@ -1936,9 +1936,15 @@ db.auth.getSession().then(({data,error})=>{
  if(data.session?.user&&!currentUser)showApp(data.session.user);
 }).catch(error=>setMessage($('authMessage'),'Could not check your sign-in session: '+(error?.message||'Please refresh the page.'),true));
 db.auth.onAuthStateChange((_event,session)=>{
- // Keep this callback synchronous; Supabase auth state callbacks must not await work.
- if(session?.user&&!currentUser)showApp(session.user);
- else if(!session)showAuth();
+ // Supabase holds an internal auth lock while this callback runs.
+ // Defer dashboard startup so its Supabase queries run after the lock is released.
+ window.setTimeout(()=>{
+  if(session?.user){
+   if(currentUser?.id!==session.user.id)showApp(session.user);
+  }else if(!session){
+   showAuth();
+  }
+ },0);
 });
 </script>
 </body>
