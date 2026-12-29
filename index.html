@@ -666,6 +666,11 @@ const showApp = (user) => {
 };
 const showAuth = () => {
   currentUser=null;
+  // Clear account-specific AI state in memory; the next sign-in reloads the saved report from Supabase.
+  tradingAISavedReportsLoadedFor=null;
+  tradingAISavedReportError='';
+  tradingAIResult=null;tradingAIResultAt=null;tradingAIDataMeta=null;tradingAIQuota=null;
+  tradingAIQuestion='';tradingAIMessage='';
   $('appView').classList.add('hidden');
   $('authView').classList.remove('hidden');
 };
@@ -1955,7 +1960,7 @@ document.addEventListener('visibilitychange',()=>{
 });
 $('pageContent').addEventListener('input',e=>{
  const id=e.target.id;
- if(id==='filterSearch'){journalFilterState.search=e.target.value;journalPage=1;renderJournal();const el=$('filterSearch');el.focus();el.setSelectionRange(el.value.length,el.value.length);return;}
+ if(id==='filterSearch'){journalFilterState.search=e.target.value;journalPage=1;listPageState.kiteFills.page=1;renderJournal();const el=$('filterSearch');el.focus();el.setSelectionRange(el.value.length,el.value.length);return;}
  const liveFilters={
   analyticsSearch:{state:analyticsFilterState,key:'search',render:renderAnalytics,focus:'analyticsSearch'},
   reviewSearch:{state:dailyReviewFilterState,key:'search',render:renderDailyReview,focus:'reviewSearch'},
@@ -1971,7 +1976,7 @@ $('pageContent').addEventListener('change',async e=>{
  if(id==='historicalTradebookFile'){const file=e.target.files?.[0];if(file)await importHistoricalTradebook(file);return;}
  if(id==='dashboardRangeFilter'){dashboardFilterState.range=e.target.value;renderDashboard();return;}
  const jk={filterMarket:'market',filterSide:'side',filterStatus:'status',filterFrom:'from',filterTo:'to'};
- if(jk[id]){journalFilterState[jk[id]]=e.target.value;journalPage=1;renderJournal();return;}
+ if(jk[id]){journalFilterState[jk[id]]=e.target.value;journalPage=1;listPageState.kiteFills.page=1;renderJournal();return;}
  const ak={analyticsRange:'range',analyticsMarket:'market',analyticsSide:'side',analyticsOutcome:'outcome'};
  if(ak[id]){analyticsFilterState[ak[id]]=e.target.value;renderAnalytics();return;}
  const rk={reviewRange:'range',reviewExchange:'exchange',reviewProduct:'product',reviewOutcome:'outcome'};
