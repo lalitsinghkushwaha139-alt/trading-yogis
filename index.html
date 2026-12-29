@@ -684,11 +684,14 @@ async function loadBrokerDataForApp(){
  await loadBrokerFills();
  if(['dashboard','journal','zerodha','coach'].includes(currentPage))renderPage();
 }
-async function kiteCall(action,method='GET',payload=null){
+async function kiteCall(action,method='GET',payload=null,query=null){
   const {data,error}=await db.auth.getSession();
   const token=data?.session?.access_token;
   if(error||!token)throw new Error('Please sign in again.');
-  const response=await fetch(KITE_FUNCTION_URL+'?action='+encodeURIComponent(action),{
+  const endpoint=new URL(KITE_FUNCTION_URL);
+  endpoint.searchParams.set('action',action);
+  Object.entries(query||{}).forEach(([key,value])=>endpoint.searchParams.set(key,String(value)));
+  const response=await fetch(endpoint.toString(),{
    method,
    headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Authorization:'Bearer '+token,'Content-Type':'application/json'},
    ...(payload?{body:JSON.stringify(payload)}:{})
@@ -779,7 +782,7 @@ function renderZerodhaUI(){
 }
 async function connectZerodha(){
  const button=$('connectZerodha');if(button){button.disabled=true;button.textContent='Opening Zerodha…';}
- try{const result=await kiteCall('login');window.location.assign(result.loginUrl);}
+ try{const result=await kiteCall('login','GET',null,{return_to:window.location.href});window.location.assign(result.loginUrl);}
  catch(error){kiteNotice=error.message;renderZerodhaUI();}
 }
 async function refreshZerodhaData(silent=false){
