@@ -22,9 +22,9 @@ function isIndianMarketSession() {
     minute: "2-digit",
     hourCycle: "h23"
   }).formatToParts(new Date());
-  const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
-  const weekday = values.weekday;
-  const minuteOfDay = Number(values.hour) * 60 + Number(values.minute);
+  const part = (type: string) => parts.find(item => item.type === type)?.value || "0";
+  const weekday = part("weekday");
+  const minuteOfDay = Number(part("hour")) * 60 + Number(part("minute"));
   return ["Mon", "Tue", "Wed", "Thu", "Fri"].includes(weekday) && minuteOfDay >= 555 && minuteOfDay <= 930;
 }
 
@@ -179,7 +179,7 @@ function ZerodhaPanel({ onDataChange }: { onDataChange: (status: KiteStatus | nu
 
   return (
     <section className="zerodha-page">
-      <div className="zerodha-hero"><div><span className="eyebrow">PHASE 3 · LIVE BROKER DATA</span><h2>Zerodha trading account</h2><p>Bring your real orders, executed trades, positions and holdings into Trading Yogis. Data is fetched server-side from Kite Connect.</p></div>
+      <div className="zerodha-hero"><div><span className="eyebrow">PHASE 4 · AUTOMATIC PORTFOLIO SYNC</span><h2>Zerodha trading account</h2><p>Orders, executed trades, positions and holdings sync from Kite Connect. During weekday market hours, the workspace automatically refreshes every 60 seconds while this app is open.</p></div>
         <div className={status?.connected ? "broker-state connected" : "broker-state"}><i />{status?.connected ? "CONNECTED" : "NOT CONNECTED"}</div>
       </div>
       {error && <div className="notice notice-error" role="alert">{error}</div>}
@@ -187,7 +187,7 @@ function ZerodhaPanel({ onDataChange }: { onDataChange: (status: KiteStatus | nu
       {!status?.connected ? <div className="kite-connect-card"><div className="kite-connect-mark">Z</div><div className="kite-connect-copy"><h3>Connect your Zerodha account</h3><p>You will be redirected to Zerodha to sign in. Your Kite API secret stays on the server and is never sent to the browser.</p></div><button className="primary-button kite-connect-button" onClick={() => void connect()} disabled={busy}>{busy ? "Opening Zerodha…" : "Connect Zerodha"}</button></div> :
         <>
           <div className="kite-account-row"><div><span className="eyebrow">CONNECTED ACCOUNT</span><strong>{status.brokerUserName || status.brokerUserId}</strong><small>Client ID: {status.brokerUserId}</small></div>
-            <div className="kite-actions"><button className="primary-button" onClick={() => void sync()} disabled={busy}>{busy ? "Syncing…" : "Sync live data"}</button><button className="outline-button" onClick={() => void disconnect()} disabled={busy}>Disconnect</button></div>
+            <div className="kite-actions"><button className="primary-button" onClick={() => void sync()} disabled={busy}>{busy ? "Syncing…" : "Sync now"}</button><button className="outline-button" onClick={() => void disconnect()} disabled={busy}>Disconnect</button></div>
           </div>
           <div className="kite-meta-row"><span>Token expiry: {status.tokenExpiresAt ? new Date(status.tokenExpiresAt).toLocaleString("en-IN") : "—"}</span><span>Last sync: {status.lastSyncedAt ? new Date(status.lastSyncedAt).toLocaleString("en-IN") : "Not synced yet"}</span></div>
           <div className="kite-stats"><article><span>ORDERS TODAY</span><strong>{orders.length}</strong></article><article><span>EXECUTED TRADES</span><strong>{trades.length}</strong></article><article><span>NET POSITIONS</span><strong>{positions.filter(p => (p.quantity || 0) !== 0).length}</strong></article><article><span>HOLDINGS</span><strong>{holdings.length}</strong></article></div>
@@ -195,7 +195,7 @@ function ZerodhaPanel({ onDataChange }: { onDataChange: (status: KiteStatus | nu
           {snapshot && <>
             <InstrumentTable title="Net positions" rows={positions.filter(row => (row.quantity || 0) !== 0)} />
             <InstrumentTable title="Executed trades" rows={trades} /><InstrumentTable title="Orders today" rows={orders} /><InstrumentTable title="Holdings" rows={holdings} />
-            <p className="kite-footnote">Synced at {new Date(snapshot.syncedAt).toLocaleString("en-IN")}. Order placement and modification are not enabled in this phase.</p>
+            <p className="kite-footnote">Last sync: {new Date(snapshot.syncedAt).toLocaleString("en-IN")}. Automatic portfolio refresh runs every 60 seconds during weekday market hours. Tick-by-tick quotes require paid Kite Connect market-data access.</p>
           </>}
         </>}
       <div className="kite-disclaimer">Read-only broker connection · No order placement · No manual journal rows are created from this screen.</div>
