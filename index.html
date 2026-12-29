@@ -1237,7 +1237,7 @@ function renderPage(){
  const map={dashboard:['YOUR PERFORMANCE, AT A GLANCE','Trading dashboard'],'daily-review':['ZERODHA TRADE ANALYSIS','Daily Review'],charts:['INDIAN MARKET CHARTS','Live charts'],zerodha:['BROKER CONNECTION','Zerodha account'],coach:['FREE JOURNAL FEEDBACK','Trading Coach'],journal:['REVIEW EVERY TRADE','Trade journal'],analytics:['UNDERSTAND YOUR EDGE','Analytics']};
  $('pageEyebrow').textContent=map[currentPage][0];$('pageTitle').textContent=map[currentPage][1];
  if(currentPage==='daily-review')renderDailyReview();else if(currentPage==='charts')renderCharts();else if(currentPage==='zerodha')renderZerodha();else if(currentPage==='coach')renderCoach();else if(currentPage==='journal')renderJournal();else if(currentPage==='analytics')renderAnalytics();else renderDashboard();
- if(['dashboard','journal','zerodha'].includes(currentPage))startKiteAutoRefresh();
+ if(['dashboard','journal','zerodha','daily-review'].includes(currentPage))startKiteAutoRefresh();
 }
 function openModal(trade=null){
  editingId=trade?trade.id:null;$('modalTitle').textContent=trade?'Edit trade':'Add a trade';$('saveTradeBtn').textContent=trade?'Update trade':'Save trade';$('tradeForm').reset();
@@ -1345,7 +1345,7 @@ function exportTradesCsv(){
  const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='the-trading-yogis-trades-'+new Date().toISOString().slice(0,10)+'.csv';document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
 }
 document.addEventListener('visibilitychange',()=>{
- if(document.visibilityState==='visible'&&['dashboard','journal','zerodha'].includes(currentPage)&&kiteStatus?.activeToday)refreshZerodhaData(true);
+ if(document.visibilityState==='visible'&&['dashboard','journal','zerodha','daily-review'].includes(currentPage)&&kiteStatus?.activeToday)refreshZerodhaData(true);
 });
 $('pageContent').addEventListener('input',e=>{
  if(e.target.id==='filterSearch'){journalFilterState.search=e.target.value;renderJournal();const search=$('filterSearch');search.focus();search.setSelectionRange(search.value.length,search.value.length);}
