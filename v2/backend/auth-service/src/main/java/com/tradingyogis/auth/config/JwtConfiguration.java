@@ -21,7 +21,7 @@ import com.nimbusds.jose.jwk.source.ImmutableSecret;
 public class JwtConfiguration {
 
     @Bean
-    SecretKey jwtSecretKey(@Value("\${app.security.jwt.secret-base64}") String encodedSecret) {
+    SecretKey jwtSecretKey(@Value("${app.security.jwt.secret-base64}") String encodedSecret) {
         if (encodedSecret == null || encodedSecret.isBlank()) {
             throw new IllegalStateException("JWT_SECRET_BASE64 is required. Generate a unique 32-byte secret before starting the service.");
         }
@@ -47,7 +47,7 @@ public class JwtConfiguration {
     @Bean
     JwtDecoder jwtDecoder(
             SecretKey secretKey,
-            @Value("\${app.security.jwt.issuer}") String issuer) {
+            @Value("${app.security.jwt.issuer}") String issuer) {
         NimbusJwtDecoder decoder = NimbusJwtDecoder.withSecretKey(secretKey)
                 .macAlgorithm(MacAlgorithm.HS256)
                 .build();
