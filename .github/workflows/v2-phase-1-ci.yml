@@ -1,9 +1,10 @@
-name: Trading Yogis V2 Phase 1 CI
+name: Trading Yogis V2 CI
 
 on:
   push:
     branches:
       - v2-phase-1-foundation
+      - v2-phase-4-trading-intelligence
   pull_request:
     branches:
       - main
