@@ -469,6 +469,7 @@ function applyTheme(theme){
   if(currentPage==='charts'&&$('tradingViewChart'))loadTradingViewChart();
 }
 let currentUser = null;
+let appStartedForUserId = null;
 let trades = [];
 let kiteStatus = null;
 let kiteData = null;
@@ -585,13 +586,36 @@ const openTrades = () => trades.filter(t=>pnl(t)===null);
 const netPnl = () => closed().reduce((s,t)=>s+pnl(t),0);
 const setMessage = (el,msg,isError=false) => { el.textContent=msg; el.className='message'+(isError?' error':''); };
 const showApp = (user) => {
+  if(!user?.id)return;
+  const firstActivation=appStartedForUserId!==user.id;
   const params=new URLSearchParams(window.location.search);
   if(params.has('kite_connected')){currentPage='zerodha';kiteNotice='Zerodha account connected successfully.';params.delete('kite_connected');kiteStatus=null;kiteData=null;}
   if(params.has('kite_error')){currentPage='zerodha';kiteNotice='Zerodha could not complete the connection. Please try again.';params.delete('kite_error');kiteStatus=null;kiteData=null;}
   if(window.location.search){const clean=window.location.pathname+(params.toString()?'?'+params.toString():'')+window.location.hash;window.history.replaceState({},'',clean);}
-  currentUser=user; $('authView').classList.add('hidden'); $('appView').classList.remove('hidden'); $('userEmail').textContent=user.email||'Signed in'; $('todayDate').textContent=new Date().toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short',year:'numeric'}); loadTrades(); loadBrokerDataForApp();
+  currentUser=user;
+  $('authView').classList.add('hidden');
+  $('appView').classList.remove('hidden');
+  $('userEmail').textContent=user.email||'Signed in';
+  $('todayDate').textContent=new Date().toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short',year:'numeric'});
+  // A login can arrive through both the form promise and Supabase auth listener.
+  // Start data loading exactly once per authenticated user.
+  if(!firstActivation)return;
+  appStartedForUserId=user.id;
+  loadTrades().catch(error=>{
+    const page=$('pageContent');
+    if(page)page.innerHTML='<section class="card empty"><strong>Could not open your workspace</strong>'+esc(error?.message||'Please refresh and sign in again.')+'</section>';
+  });
+  loadBrokerDataForApp().catch(error=>{
+    kiteNotice=error?.message||'Your broker data could not be refreshed.';
+    if(currentPage==='dashboard')renderDashboard();
+  });
 };
-const showAuth = () => { currentUser=null; $('appView').classList.add('hidden'); $('authView').classList.remove('hidden'); };
+const showAuth = () => {
+  appStartedForUserId=null;
+  currentUser=null;
+  $('appView').classList.add('hidden');
+  $('authView').classList.remove('hidden');
+};
 async function loadTrades(){
   $('pageContent').innerHTML='<div class="card empty">Loading your journal…</div>';
   const loaded=[],batchSize=1000,maxRows=10000;
@@ -1789,9 +1813,24 @@ async function deleteTrade(id){
  await loadTrades();
 }
 $('authForm').addEventListener('submit',async(e)=>{
- e.preventDefault();const email=$('authEmail').value.trim(),password=$('authPassword').value;const b=$('signInBtn');b.disabled=true;setMessage($('authMessage'),'Signing in…');
- const {data,error}=await db.auth.signInWithPassword({email,password});b.disabled=false;
- if(error){setMessage($('authMessage'),error.message,true);return;}showApp(data.user);
+ e.preventDefault();
+ const email=$('authEmail').value.trim(),password=$('authPassword').value;
+ const button=$('signInBtn');
+ button.disabled=true;
+ button.textContent='Signing in…';
+ setMessage($('authMessage'),'Contacting your secure sign-in service…');
+ try{
+  const {data,error}=await db.auth.signInWithPassword({email,password});
+  if(error)throw error;
+  if(!data?.user)throw new Error('The sign-in service did not return an account. Please try again.');
+  setMessage($('authMessage'),'Signed in. Opening your Trading Yogis workspace…');
+  showApp(data.user);
+ }catch(error){
+  setMessage($('authMessage'),error?.message||'Sign-in could not complete. Please try again.',true);
+ }finally{
+  button.disabled=false;
+  button.textContent='Sign in';
+ }
 });
 $('signUpBtn').addEventListener('click',async()=>{
  const email=$('authEmail').value.trim(),password=$('authPassword').value;if(!email||password.length<6){setMessage($('authMessage'),'Enter a valid email and a password of at least 6 characters.',true);return;}
@@ -1900,8 +1939,14 @@ $('pageContent').addEventListener('click',async e=>{
  const del=e.target.closest('[data-delete]');if(del)deleteTrade(del.dataset.delete);
 });
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeModal();$('screenshotViewer').classList.add('hidden');}});
-db.auth.getSession().then(({data})=>{if(data.session?.user)showApp(data.session.user);});
-db.auth.onAuthStateChange((_event,session)=>{if(session?.user&&!currentUser)showApp(session.user);else if(!session)showAuth();});
+db.auth.getSession().then(({data,error})=>{
+ if(error){setMessage($('authMessage'),'Could not restore your saved session: '+error.message,true);return;}
+ if(data.session?.user)showApp(data.session.user);
+}).catch(error=>setMessage($('authMessage'),'Could not check your sign-in session: '+(error?.message||'Please refresh the page.'),true));
+db.auth.onAuthStateChange((event,session)=>{
+ if(session?.user)showApp(session.user);
+ else if(event==='SIGNED_OUT')showAuth();
+});
 </script>
 </body>
 </html>
