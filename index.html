@@ -199,6 +199,48 @@
 .history-import-message{font-size:11px;line-height:1.6;color:var(--pink-soft);margin-top:9px}
 @media(max-width:760px){.coach-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
 :root[data-theme="light"] .coach-mark{background:#fbe3ef;color:#bd1e68;border-color:#f0c5d9}
+
+.review-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.review-toolbar select{min-width:190px;max-width:100%;background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:10px;padding:10px 12px}
+.review-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.review-kpi{padding:16px;border:1px solid var(--line);border-radius:14px;background:linear-gradient(145deg,#191019,#100b11);min-width:0}
+.review-kpi-label{font-size:10px;color:var(--muted);letter-spacing:.5px}
+.review-kpi-value{font:800 clamp(18px,2.4vw,24px) Manrope;margin-top:8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.review-kpi-foot{font-size:10px;color:var(--muted);margin-top:6px}
+.review-insights{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.review-insight{border:1px solid var(--line);border-radius:12px;padding:13px;background:#160e15;font-size:12px;line-height:1.65}
+.review-insight strong{display:block;font:700 12px Manrope;margin-bottom:4px}
+.review-insight.warning{border-color:#713047;background:#241019}
+.review-insight.good{border-color:#4b3150;background:#1c1220}
+.review-table-wrap{overflow:auto;width:100%}
+.review-table{width:100%;border-collapse:collapse;min-width:760px}
+.review-table th{font-size:10px;text-align:left;color:var(--muted);letter-spacing:.8px;text-transform:uppercase;padding:11px 9px;border-bottom:1px solid var(--line)}
+.review-table td{font-size:11px;padding:11px 9px;border-bottom:1px solid #34202d;white-space:nowrap}
+.review-table tr:last-child td{border-bottom:0}
+.review-pill{display:inline-flex;border:1px solid var(--line);border-radius:30px;padding:4px 8px;font-size:9px;font-weight:700;color:var(--muted)}
+.review-pill.win{color:var(--pink-soft);border-color:#71375a}
+.review-pill.loss{color:#ff8292;border-color:#713047}
+.review-empty{padding:22px;text-align:center;border:1px dashed var(--line);border-radius:12px;color:var(--muted);font-size:12px;line-height:1.7}
+.review-bar-list{display:grid;gap:10px}
+.review-bar-row{display:grid;grid-template-columns:86px minmax(0,1fr) 95px;gap:10px;align-items:center;font-size:10px}
+.review-bar-track{height:9px;border-radius:10px;background:#2a1a26;overflow:hidden}
+.review-bar-fill{height:100%;border-radius:10px;background:linear-gradient(90deg,#ef3487,#ff8bc2)}
+.review-bar-fill.loss{background:linear-gradient(90deg,#cf1e3c,#ff6478)}
+@media(max-width:900px){.review-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:700px){
+ .review-kpis{gap:8px}.review-kpi{padding:12px}.review-kpi-value{font-size:18px}
+ .review-insights{grid-template-columns:1fr}
+ .review-bar-row{grid-template-columns:68px minmax(0,1fr) 82px;gap:7px}
+ .nav{overflow-x:auto;justify-content:flex-start;scrollbar-width:none}.nav::-webkit-scrollbar{display:none}
+ .nav button{flex:0 0 auto;min-width:66px;padding-left:7px;padding-right:7px}
+}
+:root[data-theme="light"] .review-kpi{background:linear-gradient(145deg,#fff,#fffafd)}
+:root[data-theme="light"] .review-insight{background:#fffafd}
+:root[data-theme="light"] .review-insight.warning{background:#fff5f6;border-color:#edb9c6}
+:root[data-theme="light"] .review-insight.good{background:#fff5fa;border-color:#ecc2d7}
+:root[data-theme="light"] .review-table td{border-bottom-color:#f0e3e9}
+:root[data-theme="light"] .review-bar-track{background:#f0e3e9}
+
 </style>
 </head>
 <body>
@@ -225,6 +267,7 @@
       <button data-page="zerodha"><span class="nav-icon">↗</span>Zerodha</button>
       <button data-page="coach"><span class="nav-icon">✧</span>AI Coach</button>
       <button data-page="journal"><span class="nav-icon">▤</span>Trade journal</button>
+      <button data-page="daily-review"><span class="nav-icon">◷</span>Daily review</button>
       <button data-page="analytics"><span class="nav-icon">▥</span>Analytics</button>
     </nav></div>
     <div class="sidebar-bottom"><div class="user-box"><div class="muted" style="font-size:10px;letter-spacing:1px">SIGNED IN AS</div><div id="userEmail" class="user-email"></div><button id="signOutBtn" class="btn ghost small full">Sign out</button></div></div>
@@ -291,6 +334,10 @@ let trades = [];
 let kiteStatus = null;
 let kiteData = null;
 let kiteFills = [];
+let kiteFillsRevision = 0;
+let kiteReviewCache = null;
+let kiteReviewCacheRevision = -1;
+let selectedReviewDate = '';
 let kiteDailySnapshot = null;
 let kiteNotice = '';
 let kiteAutoRefreshTimer = null;
@@ -669,7 +716,7 @@ async function loadBrokerFills(){
   all.push(...(result.data||[]));
   if((result.data||[]).length<1000)break;
  }
- if(!loadError)kiteFills=all;
+ if(!loadError){kiteFills=all;kiteFillsRevision++;}
  const snapshotResult=await db.from('kite_daily_snapshots').select('*').order('trade_date',{ascending:false}).limit(1).maybeSingle();
  if(!snapshotResult.error)kiteDailySnapshot=snapshotResult.data||null;
 }
@@ -682,7 +729,7 @@ async function loadBrokerDataForApp(){
   }
  }catch(error){ /* Broker access is optional; keep the manual journal usable. */ }
  await loadBrokerFills();
- if(['dashboard','journal','zerodha','coach'].includes(currentPage))renderPage();
+ if(['dashboard','journal','zerodha','coach','daily-review'].includes(currentPage))renderPage();
 }
 async function kiteCall(action,method='GET',payload=null,query=null){
   const {data,error}=await db.auth.getSession();
@@ -719,9 +766,9 @@ function stopKiteAutoRefresh(){
 }
 function startKiteAutoRefresh(){
  stopKiteAutoRefresh();
- if(!['dashboard','journal','zerodha'].includes(currentPage)||!kiteStatus?.activeToday)return;
+ if(!['dashboard','journal','zerodha','daily-review'].includes(currentPage)||!kiteStatus?.activeToday)return;
  kiteAutoRefreshTimer=window.setInterval(()=>{
-  if(document.visibilityState==='visible'&&['dashboard','journal','zerodha'].includes(currentPage))refreshZerodhaData(true);
+  if(document.visibilityState==='visible'&&['dashboard','journal','zerodha','daily-review'].includes(currentPage))refreshZerodhaData(true);
  },15000);
 }
 async function refreshKiteStatus(){
@@ -786,7 +833,7 @@ async function connectZerodha(){
  catch(error){kiteNotice=error.message;renderZerodhaUI();}
 }
 async function refreshZerodhaData(silent=false){
- if(kiteRefreshInFlight||!['dashboard','journal','zerodha'].includes(currentPage))return;
+ if(kiteRefreshInFlight||!['dashboard','journal','zerodha','daily-review'].includes(currentPage))return;
  kiteRefreshInFlight=true;
  const button=$('refreshKiteData');
  if(button&&!silent){button.disabled=true;button.textContent='Updating…';}
@@ -805,6 +852,7 @@ async function refreshZerodhaData(silent=false){
   if(currentPage==='zerodha')renderZerodhaUI();
   else if(currentPage==='dashboard')renderDashboard();
   else if(currentPage==='journal')renderJournal();
+  else if(currentPage==='daily-review')renderDailyReview();
   if(button&&!silent){button.disabled=false;button.textContent='Update now';}
  }
 }
@@ -1022,12 +1070,173 @@ function downloadCoachReport(){
  const message=$('coachMessage');
  if(message){message.textContent=coachMessage;message.classList.remove('hidden');}
 }
+
+function reviewFillTimestamp(fill){
+ const raw=String(fill.fill_timestamp||fill.order_timestamp||'').trim();
+ if(!raw)return null;
+ let normalized=raw;
+ if(/^\d{2}:\d{2}/.test(raw))normalized=String(fill.trade_date||'')+'T'+raw;
+ else normalized=raw.replace(' ','T');
+ const value=Date.parse(normalized);
+ return Number.isFinite(value)?value:null;
+}
+function reviewTimeLabel(value){
+ if(!value)return '—';
+ const raw=String(value);
+ let normalized=raw;
+ if(/^\d{2}:\d{2}/.test(raw))normalized='2000-01-01T'+raw;
+ else normalized=raw.replace(' ','T');
+ const d=new Date(normalized);
+ return Number.isNaN(d.getTime())?raw.slice(-8):d.toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'});
+}
+function getKiteReviewData(){
+ if(kiteReviewCache&&kiteReviewCacheRevision===kiteFillsRevision)return kiteReviewCache;
+ const fills=(kiteFills||[]).filter(f=>{
+  const q=Number(f.quantity),p=Number(f.average_price);
+  return f.trade_date&&f.tradingsymbol&&['BUY','SELL'].includes(String(f.transaction_type||'').toUpperCase())&&q>0&&p>=0;
+ }).map(f=>({...f,_side:String(f.transaction_type).toUpperCase()==='BUY'?1:-1,_qty:Number(f.quantity),_price:Number(f.average_price),_ms:reviewFillTimestamp(f)}));
+ fills.sort((a,b)=>{
+  const dateCmp=String(a.trade_date).localeCompare(String(b.trade_date));
+  if(dateCmp)return dateCmp;
+  const am=a._ms??Date.parse(String(a.trade_date)+'T12:00:00'),bm=b._ms??Date.parse(String(b.trade_date)+'T12:00:00');
+  if(am!==bm)return am-bm;
+  return String(a.trade_id||'').localeCompare(String(b.trade_id||''),'en',{numeric:true});
+ });
+ const states=new Map(),cycles=[];
+ fills.forEach(fill=>{
+  const key=[fill.exchange||'',fill.tradingsymbol||'',fill.product||''].join('|');
+  let state=states.get(key);
+  if(!state){state={lots:[],cycle:null,exchange:fill.exchange||'',symbol:fill.tradingsymbol||'',product:fill.product||''};states.set(key,state);}
+  const net=()=>state.lots.reduce((sum,lot)=>sum+lot.side*lot.remaining,0);
+  let remaining=fill._qty;
+  while(remaining>0.0000001){
+   const currentNet=net();
+   if(!state.lots.length||currentNet*fill._side>0){
+    if(!state.lots.length){
+     state.cycle={exchange:state.exchange,symbol:state.symbol,product:state.product,side:fill._side===1?'LONG':'SHORT',openDate:fill.trade_date,openTime:fill.fill_timestamp||fill.order_timestamp||null,openMs:fill._ms,entryQty:0,entryValue:0,exitQty:0,exitValue:0,grossPnl:0,entryFills:0,exitFills:0};
+    }
+    state.cycle.entryQty+=remaining;state.cycle.entryValue+=remaining*fill._price;state.cycle.entryFills++;
+    state.lots.push({side:fill._side,remaining:remaining,price:fill._price});
+    remaining=0;
+   }else{
+    const lot=state.lots[0],matched=Math.min(remaining,lot.remaining);
+    state.cycle.grossPnl+=(lot.side===1?fill._price-lot.price:lot.price-fill._price)*matched;
+    state.cycle.exitQty+=matched;state.cycle.exitValue+=matched*fill._price;state.cycle.exitFills++;
+    lot.remaining-=matched;remaining-=matched;
+    if(lot.remaining<=0.0000001)state.lots.shift();
+    if(Math.abs(net())<=0.0000001){
+     const c=state.cycle;
+     c.closeDate=fill.trade_date;c.closeTime=fill.fill_timestamp||fill.order_timestamp||null;c.closeMs=fill._ms;
+     c.entryAvg=c.entryQty?c.entryValue/c.entryQty:0;c.exitAvg=c.exitQty?c.exitValue/c.exitQty:0;
+     c.durationMins=c.openMs!==null&&c.closeMs!==null?Math.max(0,(c.closeMs-c.openMs)/60000):null;
+     c.closedQty=c.exitQty;c.tradeKey=[c.exchange,c.symbol,c.product,c.openDate,c.openTime,c.closeDate,c.closeTime].join('|');
+     cycles.push(c);state.cycle=null;
+    }
+   }
+  }
+ });
+ cycles.sort((a,b)=>String(a.closeDate).localeCompare(String(b.closeDate))||(a.closeMs??0)-(b.closeMs??0)||String(a.symbol).localeCompare(String(b.symbol)));
+ const openPositions=[...states.values()].filter(s=>s.lots.length).map(s=>({exchange:s.exchange,symbol:s.symbol,product:s.product,netQty:s.lots.reduce((sum,l)=>sum+l.side*l.remaining,0),side:s.lots[0]?.side===1?'LONG':'SHORT'}));
+ const byDay=new Map();
+ cycles.forEach(c=>{
+  if(!byDay.has(c.closeDate))byDay.set(c.closeDate,[]);
+  byDay.get(c.closeDate).push(c);
+ });
+ const days=[...byDay.entries()].map(([date,items])=>({date,cycles:items,...reviewCycleStats(items)})).sort((a,b)=>b.date.localeCompare(a.date));
+ kiteReviewCache={fills,cycles,days,openPositions,byDay,...reviewCycleStats(cycles)};
+ kiteReviewCacheRevision=kiteFillsRevision;
+ return kiteReviewCache;
+}
+function reviewCycleStats(items){
+ const wins=items.filter(c=>c.grossPnl>0.0001),losses=items.filter(c=>c.grossPnl< -0.0001);
+ const grossProfit=wins.reduce((s,c)=>s+c.grossPnl,0),grossLoss=Math.abs(losses.reduce((s,c)=>s+c.grossPnl,0));
+ const holds=items.filter(c=>Number.isFinite(c.durationMins)).map(c=>c.durationMins);
+ let lossStreak=0,maxLossStreak=0;
+ items.forEach(c=>{if(c.grossPnl< -0.0001){lossStreak++;maxLossStreak=Math.max(maxLossStreak,lossStreak);}else if(c.grossPnl>0.0001)lossStreak=0;});
+ const average=a=>a.length?a.reduce((s,x)=>s+x,0)/a.length:0;
+ const biggestWin=wins.length?wins.reduce((a,b)=>a.grossPnl>b.grossPnl?a:b):null;
+ const biggestLoss=losses.length?losses.reduce((a,b)=>a.grossPnl<b.grossPnl?a:b):null;
+ return {count:items.length,wins:wins.length,losses:losses.length,winRate:items.length?wins.length/items.length*100:0,grossPnl:grossProfit-grossLoss,grossProfit,grossLoss,profitFactor:grossLoss?grossProfit/grossLoss:(grossProfit?Infinity:0),avgWin:average(wins.map(c=>c.grossPnl)),avgLoss:average(losses.map(c=>Math.abs(c.grossPnl))),expectancy:items.length?(grossProfit-grossLoss)/items.length:0,avgHold:average(holds),avgWinHold:average(wins.filter(c=>Number.isFinite(c.durationMins)).map(c=>c.durationMins)),avgLossHold:average(losses.filter(c=>Number.isFinite(c.durationMins)).map(c=>c.durationMins)),maxLossStreak,biggestWin,biggestLoss});
+}
+function reviewDuration(value){
+ if(!Number.isFinite(value))return '—';
+ if(value<1)return Math.round(value*60)+' sec';
+ if(value<60)return number(value)+' min';
+ return Math.floor(value/60)+'h '+Math.round(value%60)+'m';
+}
+function reviewFindings(items){
+ const s=reviewCycleStats(items),findings=[];
+ if(!items.length)return ['No completed buy/sell cycle was found for this date. Open or unmatched quantities are excluded from realised P&L.'];
+ if(s.losses>s.wins&&s.grossPnl<0)findings.push('Losses outnumbered winners ('+s.losses+' losses vs '+s.wins+' wins), and the session closed negative. Review entry selection and the point where you stopped trading.');
+ if(s.maxLossStreak>=3)findings.push('There was a run of '+s.maxLossStreak+' consecutive losing trades. Check whether you paused after the first or second loss, or kept taking similar setups.');
+ if(s.biggestLoss&&s.avgLoss>0&&Math.abs(s.biggestLoss.grossPnl)>=s.avgLoss*1.75)findings.push('The largest loss ('+money(s.biggestLoss.grossPnl)+') was '+number(Math.abs(s.biggestLoss.grossPnl)/s.avgLoss)+'× the average losing trade. Check position size and whether the planned stop was followed.');
+ if(items.length>=10)findings.push('You completed '+items.length+' matched trades today. This is a high-activity session; review whether repeated entries were planned or low-quality re-entries.');
+ const losingBySymbol=new Map();
+ items.filter(c=>c.grossPnl<0).forEach(c=>losingBySymbol.set(c.symbol,(losingBySymbol.get(c.symbol)||0)+1));
+ const repeated=[...losingBySymbol.entries()].filter(([,n])=>n>=3).sort((a,b)=>b[1]-a[1])[0];
+ if(repeated)findings.push(repeated[0]+' had '+repeated[1]+' losing cycles today. Review whether the same market thesis was being retried after it failed.');
+ if(s.avgLossHold&&s.avgWinHold&&s.avgLossHold>s.avgWinHold*1.3)findings.push('Average losing trades were held '+number(s.avgLossHold)+' minutes versus '+number(s.avgWinHold)+' minutes for winners. Check whether losing positions were given more room than winning positions.');
+ const ordered=items.slice().sort((a,b)=>(a.openMs??0)-(b.openMs??0));
+ let quickReentries=0;
+ for(let i=1;i<ordered.length;i++){
+  const prev=ordered[i-1],next=ordered[i];
+  if(prev.grossPnl<0&&prev.symbol===next.symbol&&prev.closeMs!==null&&next.openMs!==null){
+   const gap=(next.openMs-prev.closeMs)/60000;if(gap>=0&&gap<=10)quickReentries++;
+  }
+ }
+ if(quickReentries)findings.push('There were '+quickReentries+' same-symbol re-entry/re-entries within 10 minutes of a losing exit. Check whether each new entry had a fresh signal.');
+ if(!findings.length)findings.push('No major rule-based warning was triggered by the execution data. Review the individual entries and exits against your chart setup and planned risk.');
+ return findings;
+}
+function exportDailyReviewCsv(){
+ const data=getKiteReviewData(),items=(data.byDay.get(selectedReviewDate)||[]).slice();
+ if(!items.length)return;
+ const cols=['closeDate','symbol','exchange','product','side','closedQty','entryAvg','exitAvg','grossPnl','durationMins','openTime','closeTime'];
+ const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+ const rows=[cols.join(','),...items.map(c=>[c.closeDate,c.symbol,c.exchange,c.product,c.side,c.closedQty,c.entryAvg,c.exitAvg,c.grossPnl,c.durationMins,c.openTime,c.closeTime].map(q).join(','))];
+ const blob=new Blob([rows.join('\r\n')],{type:'text/csv;charset=utf-8;'});
+ const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='trading-yogis-review-'+selectedReviewDate+'.csv';document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
+}
+function renderDailyReview(){
+ const data=getKiteReviewData(),days=data.days,latest=days[0]?.date||'';
+ if(!selectedReviewDate||!data.byDay.has(selectedReviewDate))selectedReviewDate=latest;
+ const chosen=selectedReviewDate?data.byDay.get(selectedReviewDate)||[]:[];
+ const dayStats=reviewCycleStats(chosen),findings=reviewFindings(chosen);
+ const dateOptions=days.map(d=>'<option value="'+esc(d.date)+'" '+(d.date===selectedReviewDate?'selected':'')+'>'+dateText(d.date)+' · '+money(d.grossPnl)+'</option>').join('');
+ const overall=data.cycles.length?[
+  ['Matched trade cycles',number(data.count),'BUY/SELL cycles, not raw fills'],
+  ['Gross realised P&L',money(data.grossPnl),'Before brokerage, STT and taxes',pnlClass(data.grossPnl)],
+  ['Win rate',number(data.winRate)+'%',number(data.wins)+' wins · '+number(data.losses)+' losses'],
+  ['Profit factor',data.profitFactor===Infinity?'∞':number(data.profitFactor),'Below 1.00 means gross losses exceed gross profits'],
+  ['Average winner',money(data.avgWin),'Per winning cycle'],
+  ['Average loser',money(-data.avgLoss),'Per losing cycle']
+ ].map(x=>'<div class="review-kpi"><div class="review-kpi-label">'+x[0]+'</div><div class="review-kpi-value '+(x[3]||'')+'">'+x[1]+'</div><div class="review-kpi-foot">'+x[2]+'</div></div>').join(''):'';
+ const dailyRows=days.slice(0,30).map(d=>'<tr><td>'+dateText(d.date)+'</td><td>'+number(d.count)+'</td><td>'+number(d.winRate)+'%</td><td class="'+pnlClass(d.grossPnl)+'"><strong>'+money(d.grossPnl)+'</strong></td><td>'+(d.biggestLoss?money(d.biggestLoss.grossPnl):'—')+'</td><td>'+number(d.maxLossStreak)+'</td></tr>').join('');
+ const cycleRows=chosen.slice().sort((a,b)=>(a.openMs??0)-(b.openMs??0)).map((c,i)=>'<tr><td>'+number(i+1)+'</td><td><strong>'+esc(c.symbol)+'</strong><div class="subline">'+esc(c.exchange)+' · '+esc(c.product)+'</div></td><td><span class="review-pill '+(c.side==='SHORT'?'loss':'')+'">'+c.side+'</span></td><td>'+number(c.closedQty)+'</td><td>'+money(c.entryAvg)+'</td><td>'+money(c.exitAvg)+'</td><td class="'+pnlClass(c.grossPnl)+'"><strong>'+money(c.grossPnl)+'</strong></td><td>'+reviewTimeLabel(c.openTime)+' – '+reviewTimeLabel(c.closeTime)+'</td><td>'+reviewDuration(c.durationMins)+'</td></tr>').join('');
+ const insightMarkup=findings.map((f,i)=>'<div class="review-insight '+(chosen.length&&dayStats.grossPnl<0?'warning':'')+'"><strong>'+((i===0&&dayStats.grossPnl<0)?'Review signal':'Observation '+(i+1))+'</strong>'+esc(f)+'</div>').join('');
+ const recentDays=days.slice(0,10).reverse(),maxMagnitude=Math.max(1,...recentDays.map(d=>Math.abs(d.grossPnl)));
+ const bars=recentDays.map(d=>'<div class="review-bar-row"><span>'+esc(d.date.slice(5))+'</span><div class="review-bar-track"><div class="review-bar-fill '+(d.grossPnl<0?'loss':'')+'" style="width:'+Math.max(2,Math.abs(d.grossPnl)/maxMagnitude*100)+'%"></div></div><strong class="'+pnlClass(d.grossPnl)+'">'+money(d.grossPnl)+'</strong></div>').join('');
+ $('pageContent').innerHTML=
+  '<section class="card"><div class="review-toolbar"><div><div class="card-title">Zerodha Daily Review</div><div class="card-sub" style="margin-top:5px">Your imported executions are matched into completed trades using FIFO. Select a session to see what happened and where to investigate.</div></div><div class="journal-toolbar-actions"><button class="btn ghost small" data-goto="journal">Trade journal</button><button class="btn primary small" id="refreshKiteData">Update now</button></div></div><div class="broker-notice" style="margin-top:14px">'+number(data.fills.length)+' executions loaded · '+number(data.openPositions.length)+' unmatched instrument position(s) · Gross P&L excludes brokerage, taxes and charges. The review flags patterns in the fills; it cannot know your chart setup or intent.</div></section>'+
+  (data.fills.length?'<section class="review-kpis">'+overall+'</section>':'<section class="card"><div class="review-empty"><strong>No Zerodha executions loaded yet.</strong><br>Connect Zerodha or import your historical Tradebook CSV from Trade Journal. Your daily review will appear here automatically.</div><button class="btn primary small" data-goto="journal" style="margin-top:12px">Open Trade Journal</button></section>')+
+  (data.cycles.length?'<section class="card"><div class="review-toolbar"><div><div class="card-title">Review a trading day</div><div class="card-sub">Choose any date with at least one completed position cycle.</div></div><select id="reviewDateSelect" aria-label="Select trading day">'+dateOptions+'</select></div><div class="review-kpis" style="margin-top:16px">'+
+   '<div class="review-kpi"><div class="review-kpi-label">Completed trades</div><div class="review-kpi-value">'+number(dayStats.count)+'</div><div class="review-kpi-foot">Matched cycles closed this day</div></div>'+
+   '<div class="review-kpi"><div class="review-kpi-label">Day gross P&L</div><div class="review-kpi-value '+pnlClass(dayStats.grossPnl)+'">'+money(dayStats.grossPnl)+'</div><div class="review-kpi-foot">Before charges</div></div>'+
+   '<div class="review-kpi"><div class="review-kpi-label">Win rate</div><div class="review-kpi-value">'+number(dayStats.winRate)+'%</div><div class="review-kpi-foot">'+dayStats.wins+' wins · '+dayStats.losses+' losses</div></div>'+
+   '<div class="review-kpi"><div class="review-kpi-label">Longest losing streak</div><div class="review-kpi-value">'+number(dayStats.maxLossStreak)+'</div><div class="review-kpi-foot">Consecutive losing cycles</div></div>'+
+  '</div><div class="card-title" style="margin-top:22px">What needs your attention</div><div class="review-insights" style="margin-top:11px">'+insightMarkup+'</div>'+
+  '<div class="review-toolbar" style="margin-top:22px"><div><div class="card-title">Completed trades on '+dateText(selectedReviewDate)+'</div><div class="card-sub">FIFO matched entries and exits · partial fills combined</div></div><button id="exportDailyReview" class="btn ghost small">Export this day CSV</button></div>'+
+  '<div class="review-table-wrap" style="margin-top:10px">'+(cycleRows?'<table class="review-table"><thead><tr><th>#</th><th>Instrument</th><th>Side</th><th>Qty</th><th>Avg entry</th><th>Avg exit</th><th>Gross P&L</th><th>Entry – exit</th><th>Hold</th></tr></thead><tbody>'+cycleRows+'</tbody></table>':'<div class="review-empty">No completed trades found for this date.</div>')+'</div></section>'+
+  '<section class="grid-main"><div class="card"><div class="card-title">Recent daily P&L</div><div class="card-sub" style="margin:5px 0 16px">Last 10 days with completed trades</div><div class="review-bar-list">'+bars+'</div></div><div class="card"><div class="card-title">Overall review signals</div><div class="risk-line"><span class="muted">Average P&L per cycle</span><strong class="'+pnlClass(data.expectancy)+'">'+money(data.expectancy)+'</strong></div><div class="risk-line"><span class="muted">Average win / loss</span><strong>'+money(data.avgWin)+' / '+money(-data.avgLoss)+'</strong></div><div class="risk-line"><span class="muted">Average hold · winners</span><strong>'+reviewDuration(data.avgWinHold)+'</strong></div><div class="risk-line"><span class="muted">Average hold · losers</span><strong>'+reviewDuration(data.avgLossHold)+'</strong></div><div class="risk-line"><span class="muted">Longest losing streak</span><strong>'+number(data.maxLossStreak)+'</strong></div><div class="risk-line"><span class="muted">Unmatched positions</span><strong>'+number(data.openPositions.length)+'</strong></div><div class="card-sub" style="line-height:1.7;margin-top:10px">A negative expectancy or profit factor below 1 is a historical warning, not a prediction. Check fees separately; the Tradebook CSV does not provide a complete net-of-charges result.</div></div></section>'+
+  '<section class="card"><div class="card-title">Daily history · last 30 active days</div><div class="review-table-wrap" style="margin-top:12px"><table class="review-table"><thead><tr><th>Date</th><th>Trades</th><th>Win rate</th><th>Gross P&L</th><th>Largest loss</th><th>Max loss streak</th></tr></thead><tbody>'+dailyRows+'</tbody></table></div></section>':'');
+}
+
 function renderPage(){
- if(!['dashboard','journal','zerodha'].includes(currentPage))stopKiteAutoRefresh();
+ if(!['dashboard','journal','zerodha','daily-review'].includes(currentPage))stopKiteAutoRefresh();
  document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===currentPage));
- const map={dashboard:['YOUR PERFORMANCE, AT A GLANCE','Trading dashboard'],charts:['INDIAN MARKET CHARTS','Live charts'],zerodha:['BROKER CONNECTION','Zerodha account'],coach:['FREE JOURNAL FEEDBACK','Trading Coach'],journal:['REVIEW EVERY TRADE','Trade journal'],analytics:['UNDERSTAND YOUR EDGE','Analytics']};
+ const map={dashboard:['YOUR PERFORMANCE, AT A GLANCE','Trading dashboard'],'daily-review':['ZERODHA TRADE ANALYSIS','Daily Review'],charts:['INDIAN MARKET CHARTS','Live charts'],zerodha:['BROKER CONNECTION','Zerodha account'],coach:['FREE JOURNAL FEEDBACK','Trading Coach'],journal:['REVIEW EVERY TRADE','Trade journal'],analytics:['UNDERSTAND YOUR EDGE','Analytics']};
  $('pageEyebrow').textContent=map[currentPage][0];$('pageTitle').textContent=map[currentPage][1];
- if(currentPage==='charts')renderCharts();else if(currentPage==='zerodha')renderZerodha();else if(currentPage==='coach')renderCoach();else if(currentPage==='journal')renderJournal();else if(currentPage==='analytics')renderAnalytics();else renderDashboard();
+ if(currentPage==='daily-review')renderDailyReview();else if(currentPage==='charts')renderCharts();else if(currentPage==='zerodha')renderZerodha();else if(currentPage==='coach')renderCoach();else if(currentPage==='journal')renderJournal();else if(currentPage==='analytics')renderAnalytics();else renderDashboard();
  if(['dashboard','journal','zerodha'].includes(currentPage))startKiteAutoRefresh();
 }
 function openModal(trade=null){
@@ -1142,6 +1351,7 @@ $('pageContent').addEventListener('input',e=>{
  if(e.target.id==='filterSearch'){journalFilterState.search=e.target.value;renderJournal();const search=$('filterSearch');search.focus();search.setSelectionRange(search.value.length,search.value.length);}
 });
 $('pageContent').addEventListener('change',async e=>{
+  if(e.target.id==='reviewDateSelect'){selectedReviewDate=e.target.value;renderDailyReview();return;}
   if(e.target.id==='historicalTradebookFile'){
    const file=e.target.files?.[0];if(file)await importHistoricalTradebook(file);return;
   }
@@ -1149,6 +1359,7 @@ $('pageContent').addEventListener('change',async e=>{
   if(keys[e.target.id]){journalFilterState[keys[e.target.id]]=e.target.value;renderJournal();}
 });
 $('pageContent').addEventListener('click',async e=>{
+ if(e.target.closest('#exportDailyReview')){exportDailyReviewCsv();return;}
  if(e.target.closest('#exportTrades')){exportTradesCsv();return;}
  const shift=e.target.closest('[data-calendar-shift]');
  if(shift){calendarMonth.setMonth(calendarMonth.getMonth()+Number(shift.dataset.calendarShift));renderDashboard();return;}
