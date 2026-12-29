@@ -1371,6 +1371,7 @@ async function loadSavedTradingAIReports(userId){
   const {data,error}=await db.from('trading_ai_reports')
    .select('report_type,question,result,generated_at,model,data_meta')
    .eq('user_id',userId)
+   .eq('report_type','analysis')
    .order('generated_at',{ascending:false});
   if(error)throw error;
   const latest=(data||[])[0];
