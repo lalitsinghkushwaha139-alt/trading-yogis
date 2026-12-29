@@ -40,6 +40,9 @@ function AuthScreen() {
   const [notice, setNotice] = useState("");
 
   function changeMode(next: AuthMode) {
+    if (next !== "reset" && new URLSearchParams(window.location.search).has("resetToken")) {
+      window.history.replaceState({}, "", window.location.pathname);
+    }
     setMode(next); setError(""); setNotice(""); setPassword(""); setConfirmPassword("");
   }
 

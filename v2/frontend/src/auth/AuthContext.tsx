@@ -46,6 +46,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let active = true;
+    if (new URLSearchParams(window.location.search).has("resetToken")) {
+      setAccessToken(null);
+      setUser(null);
+      setReady(true);
+      return () => { active = false; };
+    }
     authRequest("refresh")
       .then(async (payload) => {
         if (active) await acceptSession(payload);
