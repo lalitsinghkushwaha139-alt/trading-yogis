@@ -469,7 +469,6 @@ function applyTheme(theme){
   if(currentPage==='charts'&&$('tradingViewChart'))loadTradingViewChart();
 }
 let currentUser = null;
-let appStartedForUserId = null;
 let trades = [];
 let kiteStatus = null;
 let kiteData = null;
@@ -587,7 +586,7 @@ const netPnl = () => closed().reduce((s,t)=>s+pnl(t),0);
 const setMessage = (el,msg,isError=false) => { el.textContent=msg; el.className='message'+(isError?' error':''); };
 const showApp = (user) => {
   if(!user?.id)return;
-  const firstActivation=appStartedForUserId!==user.id;
+  const alreadyActive=currentUser?.id===user.id;
   const params=new URLSearchParams(window.location.search);
   if(params.has('kite_connected')){currentPage='zerodha';kiteNotice='Zerodha account connected successfully.';params.delete('kite_connected');kiteStatus=null;kiteData=null;}
   if(params.has('kite_error')){currentPage='zerodha';kiteNotice='Zerodha could not complete the connection. Please try again.';params.delete('kite_error');kiteStatus=null;kiteData=null;}
@@ -597,10 +596,7 @@ const showApp = (user) => {
   $('appView').classList.remove('hidden');
   $('userEmail').textContent=user.email||'Signed in';
   $('todayDate').textContent=new Date().toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short',year:'numeric'});
-  // A login can arrive through both the form promise and Supabase auth listener.
-  // Start data loading exactly once per authenticated user.
-  if(!firstActivation)return;
-  appStartedForUserId=user.id;
+  if(alreadyActive)return;
   loadTrades().catch(error=>{
     const page=$('pageContent');
     if(page)page.innerHTML='<section class="card empty"><strong>Could not open your workspace</strong>'+esc(error?.message||'Please refresh and sign in again.')+'</section>';
@@ -611,7 +607,6 @@ const showApp = (user) => {
   });
 };
 const showAuth = () => {
-  appStartedForUserId=null;
   currentUser=null;
   $('appView').classList.add('hidden');
   $('authView').classList.remove('hidden');
@@ -1817,19 +1812,16 @@ $('authForm').addEventListener('submit',async(e)=>{
  const email=$('authEmail').value.trim(),password=$('authPassword').value;
  const button=$('signInBtn');
  button.disabled=true;
- button.textContent='Signing in…';
- setMessage($('authMessage'),'Contacting your secure sign-in service…');
+ setMessage($('authMessage'),'Signing in…');
  try{
   const {data,error}=await db.auth.signInWithPassword({email,password});
   if(error)throw error;
-  if(!data?.user)throw new Error('The sign-in service did not return an account. Please try again.');
-  setMessage($('authMessage'),'Signed in. Opening your Trading Yogis workspace…');
+  if(!data?.user)throw new Error('Sign-in succeeded but no user account was returned.');
   showApp(data.user);
  }catch(error){
   setMessage($('authMessage'),error?.message||'Sign-in could not complete. Please try again.',true);
  }finally{
   button.disabled=false;
-  button.textContent='Sign in';
  }
 });
 $('signUpBtn').addEventListener('click',async()=>{
@@ -1941,19 +1933,12 @@ $('pageContent').addEventListener('click',async e=>{
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeModal();$('screenshotViewer').classList.add('hidden');}});
 db.auth.getSession().then(({data,error})=>{
  if(error){setMessage($('authMessage'),'Could not restore your saved session: '+error.message,true);return;}
- if(data.session?.user)showApp(data.session.user);
+ if(data.session?.user&&!currentUser)showApp(data.session.user);
 }).catch(error=>setMessage($('authMessage'),'Could not check your sign-in session: '+(error?.message||'Please refresh the page.'),true));
-db.auth.onAuthStateChange((event,session)=>{
- // Supabase holds an internal auth lock while this callback runs.
- // Defer all UI startup work: showApp immediately starts Supabase queries.
- if(event==='SIGNED_OUT'){
-  window.setTimeout(()=>showAuth(),0);
-  return;
- }
- if(session?.user){
-  const authenticatedUser=session.user;
-  window.setTimeout(()=>showApp(authenticatedUser),0);
- }
+db.auth.onAuthStateChange((_event,session)=>{
+ // Keep this callback synchronous; Supabase auth state callbacks must not await work.
+ if(session?.user&&!currentUser)showApp(session.user);
+ else if(!session)showAuth();
 });
 </script>
 </body>
