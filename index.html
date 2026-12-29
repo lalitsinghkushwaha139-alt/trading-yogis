@@ -375,6 +375,11 @@
 :root[data-theme="light"] .calendar-summary-item{background:#fff}
 :root[data-theme="light"] .calendar-day.mixed{background:linear-gradient(135deg,#e9f8ee 0 48%,#fff0f2 52% 100%);border-color:#d4b4c2}
 
+
+/* Dashboard data-source labels */
+.calendar-single-summary{grid-template-columns:minmax(0,1fr)}
+:root[data-theme="light"] .calendar-summary-item{background:#fff}
+
 </style>
 </head>
 <body>
@@ -613,12 +618,50 @@ function recentRows(items){
   const p=pnl(t);return '<div class="trade-row"><div><div class="symbol">'+esc(t.symbol)+'</div><div class="subline">'+dateText(t.trade_date)+' · '+esc(t.market||'Equity')+'</div></div><div class="hide-mobile"><span class="pill '+(t.side==='Short'?'short':'')+'">'+esc(t.side)+'</span></div><div class="hide-mobile"><div class="subline">'+(p===null?'Open':'Closed')+'</div><div class="symbol">'+(p===null?'—':money(p))+'</div></div><div class="trade-pnl '+(p===null?'':pnlClass(p))+'">'+(p===null?'<span class="pill open">Open</span>':money(p))+'</div></div>';
  }).join('')+'</div>';
 }
-function weeklyBars(items=closed()){
- const days=[];const now=new Date();
- for(let i=6;i>=0;i--){const d=new Date(now);d.setDate(now.getDate()-i);const key=d.toISOString().slice(0,10);days.push({key,label:d.toLocaleDateString('en-IN',{weekday:'short'}),value:items.filter(t=>t.trade_date===key).reduce((s,t)=>s+pnl(t),0)});}
+function weeklyCycleBars(cycles){
+ const days=[],now=new Date();
+ for(let i=6;i>=0;i--){
+  const d=new Date(now);d.setDate(now.getDate()-i);
+  const key=localDateKey(d);
+  days.push({key,label:d.toLocaleDateString('en-IN',{weekday:'short'}),value:cycles.filter(c=>c.closeDate===key).reduce((sum,c)=>sum+Number(c.grossPnl||0),0),count:cycles.filter(c=>c.closeDate===key).length});
+ }
  const max=Math.max(1,...days.map(d=>Math.abs(d.value)));
- if(!items.length)return '<div class="chart"><div class="chart-empty">Closed trade performance will appear here.</div></div>';
- return '<div class="chart">'+days.map(d=>'<div class="bar-wrap"><div class="bar-area"><div class="bar '+(d.value<0?'loss':'')+'" style="height:'+Math.max(3,Math.abs(d.value)/max*145)+'px" title="'+money(d.value)+'"></div></div><div class="bar-label">'+d.label+'</div></div>').join('')+'</div>';
+ if(!cycles.length)return '<div class="chart"><div class="chart-empty">Your Zerodha closed trades will appear here after tradebook sync.</div></div>';
+ return '<div class="chart">'+days.map(d=>'<div class="bar-wrap"><div class="bar-area"><div class="bar '+(d.value<0?'loss':'')+'" style="height:'+Math.max(3,Math.abs(d.value)/max*145)+'px" title="'+esc(money(d.value)+' · '+d.count+' closed cycles')+'"></div></div><div class="bar-label">'+d.label+'</div></div>').join('')+'</div>';
+}
+function recentZerodhaRows(cycles){
+ if(!cycles.length)return '<div class="empty"><strong>No closed Zerodha trades in this range</strong>Sync your Zerodha Tradebook or choose a wider date range. Open positions are shown separately in your live account snapshot.</div>';
+ return '<div class="list">'+cycles.slice().sort((a,b)=>String(b.closeDate||'').localeCompare(String(a.closeDate||''))||(b.closeMs??0)-(a.closeMs??0)).slice(0,6).map(c=>{
+  const side=c.side==='SHORT'?'Short':'Long';
+  return '<div class="trade-row"><div><div class="symbol">'+esc(c.symbol)+'</div><div class="subline">'+dateText(c.closeDate)+' · '+esc(c.exchange||'')+' · '+esc(c.product||'')+'</div></div><div class="hide-mobile"><span class="pill '+(side==='Short'?'short':'')+'">'+side+'</span></div><div class="hide-mobile"><div class="subline">Closed quantity</div><div class="symbol">'+number(c.closedQty)+'</div></div><div class="trade-pnl '+pnlClass(c.grossPnl)+'">'+money(c.grossPnl)+'</div></div>';
+ }).join('')+'</div>';
+}
+function calendarMarkup(){
+ const year=calendarMonth.getFullYear(),month=calendarMonth.getMonth();
+ const monthStart=new Date(year,month,1),daysInMonth=new Date(year,month+1,0).getDate();
+ const offset=monthStart.getDay(),monthKey=year+'-'+String(month+1).padStart(2,'0');
+ const cycles=getKiteReviewData().cycles.filter(c=>c.closeDate&&isInsidePeriod(c.closeDate,dashboardFilterState.range));
+ const byDate=new Map();
+ cycles.forEach(c=>{
+  if(!byDate.has(c.closeDate))byDate.set(c.closeDate,{pnl:0,count:0,wins:0,losses:0});
+  const day=byDate.get(c.closeDate);day.pnl+=Number(c.grossPnl||0);day.count++;
+  if(c.grossPnl>0.0001)day.wins++;else if(c.grossPnl< -0.0001)day.losses++;
+ });
+ const monthCycles=cycles.filter(c=>c.closeDate.slice(0,7)===monthKey);
+ const monthStats=reviewCycleStats(monthCycles);
+ const cells=[];
+ for(let i=0;i<offset;i++)cells.push('<div class="calendar-day blank"></div>');
+ for(let day=1;day<=daysInMonth;day++){
+  const key=monthKey+'-'+String(day).padStart(2,'0'),item=byDate.get(key),isToday=key===localDateKey();
+  const value=item?.pnl||0,activity=!!item?.count,cls=activity?(value>0?'profit':value<0?'loss':''):'';
+  const detail=item?number(item.count)+' closed cycles · '+number(item.wins)+' wins · '+number(item.losses)+' losses':'No closed Zerodha trades';
+  cells.push('<div class="calendar-day '+cls+(isToday?' today':'')+(activity?' has-activity':'')+'" title="'+esc(detail+' · Gross P&L '+money(value))+'"><span class="day-number">'+day+'</span>'+(activity?'<span class="day-pnl '+pnlClass(value)+'">'+money(value)+'</span><span class="day-count">'+number(item.count)+' closed</span>':'<span class="calendar-day-empty">—</span>')+'</div>');
+ }
+ return '<section class="card"><div class="calendar-head"><div><div class="card-title">Zerodha trading calendar</div><div class="card-sub">Daily realised P&L from FIFO-matched broker executions only</div></div><div class="journal-toolbar-actions"><button class="btn small" data-calendar-shift="-1" aria-label="Previous month">‹</button><strong class="calendar-month">'+monthStart.toLocaleDateString('en-IN',{month:'long',year:'numeric'})+'</strong><button class="btn small" data-calendar-shift="1" aria-label="Next month">›</button></div></div>'+
+ '<div class="calendar-summary-grid calendar-single-summary"><div class="calendar-summary-item"><span class="calendar-summary-label"><span class="calendar-summary-dot zerodha"></span>ZERODHA · GROSS REALISED P&L</span><strong class="'+pnlClass(monthStats.grossPnl)+'">'+money(monthStats.grossPnl)+'</strong><span class="calendar-summary-meta">'+number(monthStats.count)+' FIFO closed cycles · '+number(monthStats.wins)+' wins · '+number(monthStats.losses)+' losses</span></div></div>'+
+ '<div class="calendar-legend"><span><b class="calendar-summary-dot zerodha"></b>Green = profitable day · Red = losing day</span><span>All amounts before brokerage, taxes and charges</span></div>'+
+ '<div class="calendar-grid">'+['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(d=>'<div class="calendar-weekday">'+d+'</div>').join('')+cells.join('')+'</div>'+
+ '<div class="calendar-data-note">Only your saved Zerodha executions are used here. Manual journal entries are not included.</div></section>';
 }
 function calendarMarkup(items=trades){
  const year=calendarMonth.getFullYear(),month=calendarMonth.getMonth();
@@ -669,28 +712,35 @@ function calendarMarkup(items=trades){
  '<div class="calendar-data-note">Zerodha values use matched closed FIFO cycles before charges and taxes. Manual journal values are after recorded charges. The two sources are never added together.</div></section>';
 }
 function renderDashboard(){
- const scoped=trades.filter(t=>isInsidePeriod(t.trade_date,dashboardFilterState.range));
- const cs=scoped.filter(t=>pnl(t)!==null),wins=cs.filter(t=>pnl(t)>0),losses=cs.filter(t=>pnl(t)<0),total=cs.reduce((sum,t)=>sum+pnl(t),0),winRate=cs.length?wins.length/cs.length*100:0;
- const avg=wins.length?wins.reduce((sum,t)=>sum+pnl(t),0)/wins.length:0,best=cs.length?Math.max(...cs.map(pnl)):0;
- const scopedRecent=scoped.slice().sort((a,b)=>String(b.trade_date||'').localeCompare(String(a.trade_date||'')));
- const snapDay=kiteData?.positions?.day||kiteDailySnapshot?.day_positions_json||[],snapNet=kiteData?.positions?.net||kiteDailySnapshot?.net_positions_json||[],snapHoldings=kiteData?.holdings||kiteDailySnapshot?.holdings_json||[];
- const brokerDayPnl=kiteData?snapDay.reduce((sum,p)=>sum+Number(p.pnl||0),0):Number(kiteDailySnapshot?.day_pnl||0),brokerOpenPositions=snapNet.filter(p=>Number(p.quantity||0)!==0).length,brokerExecutions=kiteData?.trades?.length??kiteDailySnapshot?.executions_count??kiteFills.length;
+ const brokerReview=getKiteReviewData();
+ const allCycles=brokerReview.cycles;
+ const cycles=allCycles.filter(c=>isInsidePeriod(c.closeDate,dashboardFilterState.range));
+ const stats=reviewCycleStats(cycles);
+ const bestTrade=cycles.length?cycles.reduce((best,c)=>c.grossPnl>best.grossPnl?c:best):null;
+ const snapDay=kiteData?.positions?.day||kiteDailySnapshot?.day_positions_json||[];
+ const snapNet=kiteData?.positions?.net||kiteDailySnapshot?.net_positions_json||[];
+ const snapHoldings=kiteData?.holdings||kiteDailySnapshot?.holdings_json||[];
+ const brokerDayPnl=kiteData?snapDay.reduce((sum,p)=>sum+Number(p.pnl||0),0):Number(kiteDailySnapshot?.day_pnl||0);
+ const brokerOpenPositions=snapNet.filter(p=>Number(p.quantity||0)!==0).length;
+ const brokerExecutions=kiteData?.trades?.length??kiteDailySnapshot?.executions_count??brokerReview.fills.length;
  const brokerDate=kiteDailySnapshot?.trade_date||localDateKey(),brokerLive=!!(kiteStatus?.activeToday&&kiteData);
- const brokerCard=(kiteData||kiteDailySnapshot)?'<section class="card"><div class="card-head"><div><div class="card-title">Zerodha account snapshot</div><div class="card-sub">'+(brokerLive?'Connected · Automatically refreshed while this page is open':'Last saved broker snapshot · '+dateText(brokerDate))+'</div></div><span class="pill">'+(brokerLive?'CONNECTED':'SAVED DATA')+'</span></div><div class="broker-stats" style="margin-top:14px">'+
+ const brokerCard=(kiteData||kiteDailySnapshot)?'<section class="card"><div class="card-head"><div><div class="card-title">Zerodha live account</div><div class="card-sub">'+(brokerLive?'Connected · Live account snapshot refreshes while this page is open':'Last saved broker snapshot · '+dateText(brokerDate))+'</div></div><span class="pill">'+(brokerLive?'CONNECTED':'SAVED DATA')+'</span></div><div class="broker-stats" style="margin-top:14px">'+
   '<div class="broker-stat"><div class="broker-stat-label">Day P&L</div><div class="broker-stat-value '+pnlClass(brokerDayPnl)+'">'+money(brokerDayPnl)+'</div></div>'+
   '<div class="broker-stat"><div class="broker-stat-label">Open positions</div><div class="broker-stat-value">'+number(brokerOpenPositions)+'</div></div>'+
   '<div class="broker-stat"><div class="broker-stat-label">Holdings</div><div class="broker-stat-value">'+number(snapHoldings.length)+'</div></div>'+
-  '<div class="broker-stat"><div class="broker-stat-label">Today executions</div><div class="broker-stat-value">'+number(brokerExecutions)+'</div></div></div><div class="broker-notice" style="margin-top:12px">Zerodha day P&L is separate from manual journal P&L to avoid counting the same trades twice. <button class="btn small" data-goto="zerodha">Open Zerodha account →</button></div></section>':'<section class="card"><div class="card-title">Connect Zerodha to show your broker snapshot</div><div class="card-sub" style="margin-top:7px">Your holdings, positions and day P&L will appear here after the first successful sync.</div><button class="btn small primary" data-goto="zerodha" style="margin-top:12px">Open Zerodha connection →</button></section>';
- const filters='<section class="card filter-panel"><div class="review-toolbar"><div><div class="card-title">Dashboard filters</div><div class="card-sub">Apply a date range to manual journal metrics and both sources in the calendar.</div></div><div><label class="mini-label" for="dashboardRangeFilter">DATE RANGE</label><select id="dashboardRangeFilter" class="filter-control dashboard-filter-select">'+periodOptionsHtml(dashboardFilterState.range)+'</select></div></div><div class="filter-result-note">'+number(cs.length)+' closed trades · '+number(scoped.length)+' journal records in this range</div></section>';
+  '<div class="broker-stat"><div class="broker-stat-label">Today executions</div><div class="broker-stat-value">'+number(brokerExecutions)+'</div></div></div><div class="broker-notice" style="margin-top:12px">Live positions and today’s P&L come from your Zerodha account. Historical performance below is calculated from saved Zerodha executions. <button class="btn small" data-goto="zerodha">Open Zerodha account →</button></div></section>':'<section class="card"><div class="card-title">Connect Zerodha to show your live account</div><div class="card-sub" style="margin-top:7px">Connect and sync your broker account to display live positions, holdings and day P&L.</div><button class="btn small primary" data-goto="zerodha" style="margin-top:12px">Open Zerodha connection →</button></section>';
+ const filters='<section class="card filter-panel"><div class="review-toolbar"><div><div class="card-title">Dashboard filters</div><div class="card-sub">Date range applies to Zerodha closed-trade performance below.</div></div><div><label class="mini-label" for="dashboardRangeFilter">DATE RANGE</label><select id="dashboardRangeFilter" class="filter-control dashboard-filter-select">'+periodOptionsHtml(dashboardFilterState.range)+'</select></div></div><div class="filter-result-note">'+number(cycles.length)+' FIFO closed cycles · '+number(brokerReview.fills.length)+' saved Zerodha executions'+(brokerReview.openPositions.length?' · '+number(brokerReview.openPositions.length)+' unmatched open instruments':'')+'</div></section>';
+ const recent=cycles.slice().sort((a,b)=>String(b.closeDate||'').localeCompare(String(a.closeDate||''))||(b.closeMs??0)-(a.closeMs??0));
+ const tradingSnapshot=cycles.length?'<div class="risk-line"><span class="muted">Saved Zerodha executions</span><strong>'+number(brokerReview.fills.length)+'</strong></div><div class="risk-line"><span class="muted">FIFO closed cycles</span><strong>'+number(stats.count)+'</strong></div><div class="risk-line"><span class="muted">Average winner</span><strong class="positive">'+money(stats.avgWin)+'</strong></div><div class="risk-line"><span class="muted">Average loser</span><strong class="negative">'+money(-stats.avgLoss)+'</strong></div><div class="risk-line"><span class="muted">Gross profit</span><strong class="positive">'+money(stats.grossProfit)+'</strong></div><div class="risk-line"><span class="muted">Gross loss</span><strong class="negative">'+money(-stats.grossLoss)+'</strong></div>':'<div class="empty"><strong>No matched closed trades in this date range</strong>Sync your Zerodha Tradebook or choose a wider range.</div>';
  $('pageContent').innerHTML=filters+'<section class="stats">'+
- stat('NET PROFIT / LOSS',money(total),cs.length+' closed trades','↗',pnlClass(total))+
- stat('WIN RATE',number(winRate)+'%',wins.length+' wins · '+losses.length+' losses','◎')+
- stat('OPEN POSITIONS',number(scoped.filter(t=>pnl(t)===null).length),'Within selected date range','◷')+
- stat('BEST TRADE',money(best),'Highest realised trade P&L','✦',pnlClass(best))+
+ stat('ZERODHA GROSS P&L',money(stats.grossPnl),number(stats.count)+' FIFO closed cycles','↗',pnlClass(stats.grossPnl))+
+ stat('WIN RATE',number(stats.winRate)+'%',number(stats.wins)+' wins · '+number(stats.losses)+' losses','◎')+
+ stat('LIVE OPEN POSITIONS',number(brokerOpenPositions),'Current Zerodha account snapshot','◷')+
+ stat('BEST CLOSED TRADE',bestTrade?money(bestTrade.grossPnl):'—',bestTrade?bestTrade.symbol+' · '+dateText(bestTrade.closeDate):'No closed cycle in this range','✦',bestTrade?pnlClass(bestTrade.grossPnl):'')+
  '</section>'+brokerCard+
- '<section class="grid-main"><div class="card"><div class="card-head"><div><div class="card-title">P&L overview</div><div class="card-sub">Daily realised P&L · Last 7 days</div></div><span class="pill">INR</span></div>'+weeklyBars(cs)+'</div>'+
- '<div class="card"><div class="card-head"><div><div class="card-title">Trading snapshot</div><div class="card-sub">Selected date range</div></div></div><div class="risk-line"><span class="muted">Total records</span><strong>'+scoped.length+'</strong></div><div class="risk-line"><span class="muted">Closed trades</span><strong>'+cs.length+'</strong></div><div class="risk-line"><span class="muted">Average winning trade</span><strong class="positive">'+money(avg)+'</strong></div><div class="risk-line"><span class="muted">Total charges</span><strong>'+money(scoped.reduce((sum,t)=>sum+Number(t.charges||0),0))+'</strong></div><div class="risk-line"><span class="muted">Losing trades</span><strong class="negative">'+losses.length+'</strong></div></div></section>'+
- '<section class="card"><div class="card-head"><div><div class="card-title">Recent trades</div><div class="card-sub">Latest activity · '+number(scopedRecent.length)+' matching records</div></div><button class="btn small" data-goto="journal">View journal →</button></div>'+recentRows(scopedRecent)+'</section>'+calendarMarkup(scoped);
+ '<section class="grid-main"><div class="card"><div class="card-head"><div><div class="card-title">Zerodha P&L overview</div><div class="card-sub">Daily gross realised P&L · Last 7 days</div></div><span class="pill">INR · GROSS</span></div>'+weeklyCycleBars(allCycles.filter(c=>isInsidePeriod(c.closeDate,'7')))+'</div>'+
+ '<div class="card"><div class="card-head"><div><div class="card-title">Zerodha trading snapshot</div><div class="card-sub">Saved broker executions · selected date range</div></div></div>'+tradingSnapshot+'</div></section>'+
+ '<section class="card"><div class="card-head"><div><div class="card-title">Recent Zerodha trades</div><div class="card-sub">Latest FIFO-matched closed cycles · '+number(recent.length)+' in selected range</div></div><button class="btn small" data-goto="daily-review">View Daily Review →</button></div>'+recentZerodhaRows(recent)+'</section>'+calendarMarkup();
 }
 function getFilteredTrades(){
  return trades.filter(t=>{
