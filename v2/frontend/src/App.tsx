@@ -156,6 +156,7 @@ function ZerodhaPanel({ onDataChange }: { onDataChange: (status: KiteStatus | nu
 
   useEffect(() => {
     if (!status?.connected) return;
+    if (document.visibilityState === "visible" && isIndianMarketSession()) void sync(true);
     const timer = window.setInterval(() => {
       if (document.visibilityState === "visible" && isIndianMarketSession()) void sync(true);
     }, 60_000);
