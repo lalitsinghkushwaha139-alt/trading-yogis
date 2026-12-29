@@ -10,8 +10,8 @@ import java.util.Base64;
 import java.util.HexFormat;
 import java.util.UUID;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -139,7 +139,7 @@ public class KiteService {
         JsonNode positions = getData("/portfolio/positions", token);
         JsonNode holdings = getData("/portfolio/holdings", token);
 
-        com.fasterxml.jackson.databind.node.ObjectNode payload = mapper.createObjectNode();
+        tools.jackson.databind.node.ObjectNode payload = mapper.createObjectNode();
         payload.set("orders", orders);
         payload.set("trades", trades);
         payload.set("positions", positions);
