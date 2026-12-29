@@ -15,11 +15,14 @@ spring:
     open-in-view: false
     properties:
       hibernate:
+        default_schema: ty_v2
         jdbc:
           time_zone: UTC
   flyway:
     enabled: true
     locations: classpath:db/migration
+    default-schema: ty_v2
+    schemas: ty_v2
   graphql:
     path: /graphql
     graphiql:
