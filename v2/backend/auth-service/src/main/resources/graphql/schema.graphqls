@@ -1,0 +1,10 @@
+type Query {
+    me: CurrentUser!
+    apiStatus: String!
+}
+
+type CurrentUser {
+    id: ID!
+    email: String!
+    role: String!
+}
