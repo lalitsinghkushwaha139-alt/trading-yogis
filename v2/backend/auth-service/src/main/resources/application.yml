@@ -9,6 +9,12 @@ spring:
     url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5433/trading_yogis_v2}
     username: ${SPRING_DATASOURCE_USERNAME:trading_yogis}
     password: ${SPRING_DATASOURCE_PASSWORD:local_dev_only_change_me}
+    hikari:
+      maximum-pool-size: ${SPRING_DATASOURCE_POOL_MAX:1}
+      minimum-idle: 0
+      idle-timeout: 30000
+      connection-timeout: 20000
+      max-lifetime: 600000
   jpa:
     hibernate:
       ddl-auto: validate
