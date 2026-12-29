@@ -144,7 +144,16 @@ public class KiteService {
         payload.set("positions", positions);
         payload.set("holdings", holdings);
         try {
-            KiteSyncSnapshot saved = snapshots.save(new KiteSyncSnapshot(userId, mapper.writeValueAsString(payload)));
+            String payloadJson = mapper.writeValueAsString(payload);
+            KiteSyncSnapshot latest = snapshots.findTopByUserIdOrderBySyncedAtDesc(userId).orElse(null);
+            KiteSyncSnapshot saved;
+            LocalDate todayIndia = LocalDate.now(INDIA);
+            if (latest != null && LocalDate.ofInstant(latest.getSyncedAt(), INDIA).equals(todayIndia)) {
+                latest.refresh(payloadJson);
+                saved = snapshots.save(latest);
+            } else {
+                saved = snapshots.save(new KiteSyncSnapshot(userId, payloadJson));
+            }
             return new KiteSnapshot(saved.getSyncedAt(), payload);
         } catch (Exception exception) {
             throw new IllegalStateException("Could not store the Zerodha sync snapshot.", exception);
