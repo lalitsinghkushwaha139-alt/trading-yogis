@@ -679,33 +679,6 @@ function recentZerodhaRows(cycles){
   return '<div class="trade-row"><div><div class="symbol">'+esc(c.symbol)+'</div><div class="subline">'+dateText(c.closeDate)+' · '+esc(c.exchange||'')+' · '+esc(c.product||'')+'</div></div><div class="hide-mobile"><span class="pill '+(side==='Short'?'short':'')+'">'+side+'</span></div><div class="hide-mobile"><div class="subline">Closed quantity</div><div class="symbol">'+number(c.closedQty)+'</div></div><div class="trade-pnl '+pnlClass(c.grossPnl)+'">'+money(c.grossPnl)+'</div></div>';
  }).join('')+'</div>';
 }
-function calendarMarkup(){
- const year=calendarMonth.getFullYear(),month=calendarMonth.getMonth();
- const monthStart=new Date(year,month,1),daysInMonth=new Date(year,month+1,0).getDate();
- const offset=monthStart.getDay(),monthKey=year+'-'+String(month+1).padStart(2,'0');
- const cycles=getKiteReviewData().cycles.filter(c=>c.closeDate&&isInsidePeriod(c.closeDate,dashboardFilterState.range));
- const byDate=new Map();
- cycles.forEach(c=>{
-  if(!byDate.has(c.closeDate))byDate.set(c.closeDate,{pnl:0,count:0,wins:0,losses:0});
-  const day=byDate.get(c.closeDate);day.pnl+=Number(c.grossPnl||0);day.count++;
-  if(c.grossPnl>0.0001)day.wins++;else if(c.grossPnl< -0.0001)day.losses++;
- });
- const monthCycles=cycles.filter(c=>c.closeDate.slice(0,7)===monthKey);
- const monthStats=reviewCycleStats(monthCycles);
- const cells=[];
- for(let i=0;i<offset;i++)cells.push('<div class="calendar-day blank"></div>');
- for(let day=1;day<=daysInMonth;day++){
-  const key=monthKey+'-'+String(day).padStart(2,'0'),item=byDate.get(key),isToday=key===localDateKey();
-  const value=item?.pnl||0,activity=!!item?.count,cls=activity?(value>0?'profit':value<0?'loss':''):'';
-  const detail=item?number(item.count)+' closed cycles · '+number(item.wins)+' wins · '+number(item.losses)+' losses':'No closed Zerodha trades';
-  cells.push('<div class="calendar-day '+cls+(isToday?' today':'')+(activity?' has-activity':'')+'" title="'+esc(detail+' · Gross P&L '+money(value))+'"><span class="day-number">'+day+'</span>'+(activity?'<span class="day-pnl '+pnlClass(value)+'">'+money(value)+'</span><span class="day-count">'+number(item.count)+' closed</span>':'<span class="calendar-day-empty">—</span>')+'</div>');
- }
- return '<section class="card"><div class="calendar-head"><div><div class="card-title">Zerodha trading calendar</div><div class="card-sub">Daily realised P&L from FIFO-matched broker executions only</div></div><div class="journal-toolbar-actions"><button class="btn small" data-calendar-shift="-1" aria-label="Previous month">‹</button><strong class="calendar-month">'+monthStart.toLocaleDateString('en-IN',{month:'long',year:'numeric'})+'</strong><button class="btn small" data-calendar-shift="1" aria-label="Next month">›</button></div></div>'+
- '<div class="calendar-summary-grid calendar-single-summary"><div class="calendar-summary-item"><span class="calendar-summary-label"><span class="calendar-summary-dot zerodha"></span>ZERODHA · GROSS REALISED P&L</span><strong class="'+pnlClass(monthStats.grossPnl)+'">'+money(monthStats.grossPnl)+'</strong><span class="calendar-summary-meta">'+number(monthStats.count)+' FIFO closed cycles · '+number(monthStats.wins)+' wins · '+number(monthStats.losses)+' losses</span></div></div>'+
- '<div class="calendar-legend"><span><b class="calendar-summary-dot zerodha"></b>Green = profitable day · Red = losing day</span><span>All amounts before brokerage, taxes and charges</span></div>'+
- '<div class="calendar-grid">'+['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(d=>'<div class="calendar-weekday">'+d+'</div>').join('')+cells.join('')+'</div>'+
- '<div class="calendar-data-note">Only your saved Zerodha executions are used here. Manual journal entries are not included.</div></section>';
-}
 function calendarMarkup(items=trades){
  const year=calendarMonth.getFullYear(),month=calendarMonth.getMonth();
  const monthStart=new Date(year,month,1),daysInMonth=new Date(year,month+1,0).getDate();
