@@ -254,6 +254,11 @@
 @media(max-width:700px){.analytics-filter-grid,.review-filter-grid{grid-template-columns:1fr 1fr}.table-filter-row .filter-control{max-width:100%;width:100%}.dashboard-filter-select{width:100%}}
 :root[data-theme="light"] .daily-history-row:hover td{background:#eaf7ef}
 
+
+.sortable-th{cursor:pointer;user-select:none;white-space:nowrap}
+.sortable-th:hover{color:var(--pink)}
+.sort-indicator{display:inline-block;min-width:10px;margin-left:5px;color:var(--muted);font-size:10px}
+
 </style>
 </head>
 <body>
@@ -391,7 +396,48 @@ const dashboardFilterState = {range:'all'};
 const analyticsFilterState = {range:'all',search:'',market:'all',side:'all',outcome:'all'};
 const dailyReviewFilterState = {range:'all',search:'',exchange:'all',product:'all',outcome:'all'};
 const zerodhaFilterState = {holdings:'',positions:'',executions:'',executionSide:'all'};
+const tableSortState = {};
 const money = (n) => new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',maximumFractionDigits:2}).format(Number(n)||0);
+
+function sortTh(label,tableId,index,enabled=true){
+ return '<th'+(enabled?' class="sortable-th" data-sort-table="'+tableId+'" data-sort-col="'+index+'"':'')+'>'+label+(enabled?'<span class="sort-indicator" aria-hidden="true">↕</span>':'')+'</th>';
+}
+function sortableCellValue(cell){
+ const value=String(cell?.dataset.sortValue??cell?.textContent??'').trim();
+ if(!value||value==='—'||value==='-')return {empty:true,value:''};
+ const numeric=value.replace(/[₹,%\s,]/g,'').replace(/[−–]/g,'-');
+ if(/^[-+]?(?:\d+\.?\d*|\.\d+)$/.test(numeric))return {kind:'number',value:Number(numeric)};
+ const dateLike=/\d{4}-\d{2}-\d{2}|^\d{1,2}\s+[A-Za-z]{3}\s+\d{4}|^\d{1,2}\/\d{1,2}\/\d{4}/.test(value);
+ if(dateLike){const timestamp=Date.parse(value);if(Number.isFinite(timestamp))return {kind:'date',value:timestamp};}
+ return {kind:'text',value:value.toLocaleLowerCase()};
+}
+function applyTableSort(tableId,column,direction){
+ const table=document.getElementById(tableId);if(!table)return;
+ const body=table.tBodies?.[0];if(!body)return;
+ const rows=[...body.rows];
+ rows.sort((a,b)=>{
+  const av=sortableCellValue(a.cells[column]),bv=sortableCellValue(b.cells[column]);
+  if(av.empty||bv.empty)return av.empty===bv.empty?0:(av.empty?1:-1);
+  let result=0;
+  if(av.kind===bv.kind&&av.kind!=='text')result=av.value-bv.value;
+  else result=String(av.value).localeCompare(String(bv.value),undefined,{numeric:true,sensitivity:'base'});
+  return result*(direction==='desc'?-1:1);
+ });
+ rows.forEach(row=>body.appendChild(row));
+ table.querySelectorAll('thead th[data-sort-col]').forEach(th=>{
+  const active=Number(th.dataset.sortCol)===column&&th.dataset.sortTable===tableId;
+  const indicator=th.querySelector('.sort-indicator');
+  if(indicator)indicator.textContent=active?(direction==='asc'?'↑':'↓'):'↕';
+  th.setAttribute('aria-sort',active?(direction==='asc'?'ascending':'descending'):'none');
+ });
+}
+function applyStoredTableSorts(){Object.entries(tableSortState).forEach(([id,state])=>applyTableSort(id,state.column,state.direction));}
+function handleSortableHeaderClick(header){
+ const tableId=header.dataset.sortTable,column=Number(header.dataset.sortCol);
+ if(!tableId||!Number.isInteger(column))return;
+ const current=tableSortState[tableId],direction=current&&current.column===column?(current.direction==='asc'?'desc':'asc'):'asc';
+ tableSortState[tableId]={column,direction};applyTableSort(tableId,column,direction);
+}
 const number = (n) => new Intl.NumberFormat('en-IN',{maximumFractionDigits:2}).format(Number(n)||0);
 function localDateKey(value=new Date()){const d=value instanceof Date?value:new Date(value);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
 function filterDateStart(range){if(!range||range==='all')return '';const days=Number(range);if(!Number.isFinite(days)||days<=0)return '';const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-days+1);return localDateKey(d);}
@@ -568,10 +614,11 @@ function renderCharts(){
 function renderJournal(){
  const sorted=getFilteredTrades();
  $('pageContent').innerHTML='<section class="card"><div class="journal-toolbar"><div><div class="section-title">All trades</div><div class="section-note">'+sorted.length+' shown · '+trades.length+' total records · P&L after charges</div></div><div class="journal-toolbar-actions"><button class="btn small" id="exportTrades">↓ Export CSV</button><button class="btn ghost small" id="resetJournalFilters">Clear filters</button><button class="btn primary" id="addTradeInline">＋ Add trade</button></div></div><div class="filter-grid"><input class="filter-control filter-search" id="filterSearch" placeholder="Search symbol, strategy or notes" value="'+esc(journalFilterState.search)+'"><select class="filter-control" id="filterMarket"><option value="all">All markets</option>'+['Equity','Futures','Options','Commodity','Currency'].map(v=>'<option value="'+v+'" '+(journalFilterState.market===v?'selected':'')+'>'+v+'</option>').join('')+'</select><select class="filter-control" id="filterSide"><option value="all">Long & short</option><option value="Long" '+(journalFilterState.side==='Long'?'selected':'')+'>Long</option><option value="Short" '+(journalFilterState.side==='Short'?'selected':'')+'>Short</option></select><select class="filter-control" id="filterStatus"><option value="all">All outcomes</option><option value="open" '+(journalFilterState.status==='open'?'selected':'')+'>Open</option><option value="closed" '+(journalFilterState.status==='closed'?'selected':'')+'>Closed</option><option value="win" '+(journalFilterState.status==='win'?'selected':'')+'>Winning</option><option value="loss" '+(journalFilterState.status==='loss'?'selected':'')+'>Losing</option></select><input class="filter-control" id="filterFrom" type="date" aria-label="From date" value="'+journalFilterState.from+'"><input class="filter-control" id="filterTo" type="date" aria-label="To date" value="'+journalFilterState.to+'"></div>'+
- (sorted.length?'<div class="table-wrap"><table><thead><tr><th>Date</th><th>Symbol</th><th>Side</th><th>Qty</th><th>Entry</th><th>Exit</th><th>Net P&L</th><th>Status</th><th>Screenshot</th><th>Actions</th></tr></thead><tbody>'+
- sorted.map(t=>{const p=pnl(t);return '<tr><td>'+dateText(t.trade_date)+'</td><td><strong>'+esc(t.symbol)+'</strong><div class="subline">'+esc(t.strategy||t.market||'')+'</div></td><td><span class="pill '+(t.side==='Short'?'short':'')+'">'+esc(t.side)+'</span></td><td>'+number(t.quantity)+'</td><td>'+money(t.entry_price)+'</td><td>'+(p===null?'—':money(t.exit_price))+'</td><td class="'+(p===null?'':pnlClass(p))+'"><strong>'+(p===null?'—':money(p))+'</strong></td><td><span class="pill '+(p===null?'open':'')+'">'+(p===null?'Open':'Closed')+'</span></td><td>'+(t.screenshot_path?'<button class="btn small" data-view-shot="'+esc(t.screenshot_path)+'">View</button>':'—')+'</td><td><button class="btn small" data-edit="'+t.id+'">'+(p===null?'Close / Edit':'Edit')+'</button> <button class="btn small danger" data-delete="'+t.id+'">Delete</button></td></tr>';}).join('')+'</tbody></table></div>':'<div class="empty"><strong>Your journal is ready</strong>No trades recorded yet. Add your first trade to see it here.</div>')+'</section>'+
+ (sorted.length?'<div class="table-wrap"><table id="journalTradesTable"><thead><tr>'+sortTh('Date','journalTradesTable',0)+sortTh('Symbol','journalTradesTable',1)+sortTh('Side','journalTradesTable',2)+sortTh('Qty','journalTradesTable',3)+sortTh('Entry','journalTradesTable',4)+sortTh('Exit','journalTradesTable',5)+sortTh('Net P&L','journalTradesTable',6)+sortTh('Status','journalTradesTable',7)+sortTh('Screenshot','journalTradesTable',8,false)+sortTh('Actions','journalTradesTable',9,false)+'</tr></thead><tbody>'+
+ sorted.map(t=>{const p=pnl(t);return '<tr><td data-sort-value="'+esc(t.trade_date)+'">'+dateText(t.trade_date)+'</td><td data-sort-value="'+esc(t.symbol)+'"><strong>'+esc(t.symbol)+'</strong><div class="subline">'+esc(t.strategy||t.market||'')+'</div></td><td data-sort-value="'+esc(t.side)+'"><span class="pill '+(t.side==='Short'?'short':'')+'">'+esc(t.side)+'</span></td><td data-sort-value="'+Number(t.quantity)+'">'+number(t.quantity)+'</td><td data-sort-value="'+Number(t.entry_price)+'">'+money(t.entry_price)+'</td><td data-sort-value="'+(p===null?'':Number(t.exit_price))+'">'+(p===null?'—':money(t.exit_price))+'</td><td data-sort-value="'+(p===null?'':p)+'" class="'+(p===null?'':pnlClass(p))+'"><strong>'+(p===null?'—':money(p))+'</strong></td><td data-sort-value="'+(p===null?'Open':'Closed')+'"><span class="pill '+(p===null?'open':'')+'">'+(p===null?'Open':'Closed')+'</span></td><td>'+(t.screenshot_path?'<button class="btn small" data-view-shot="'+esc(t.screenshot_path)+'">View</button>':'—')+'</td><td><button class="btn small" data-edit="'+t.id+'">'+(p===null?'Close / Edit':'Edit')+'</button> <button class="btn small danger" data-delete="'+t.id+'">Delete</button></td></tr>';}).join('')+'</tbody></table></div>':'<div class="empty"><strong>Your journal is ready</strong>No trades recorded yet. Add your first trade to see it here.</div>')+'</section>'+
  '<section class="card"><div class="card-title">A useful journal habit</div><div class="card-sub" style="line-height:1.7;margin-top:8px">Record the reason for every entry, your planned stop loss, and one lesson after the trade closes. Consistent notes make your statistics more useful over time.</div></section>'+
  renderHistoricalImportCard()+renderKiteFillsSection();
+ applyStoredTableSorts();
 }
 function renderHistoricalImportCard(){
  const historical=kiteFills.filter(fill=>String(fill.trade_id||'').startsWith('HISTORICAL:')).length;
@@ -686,8 +733,8 @@ function renderKiteFillsSection(){
   return true;
  });
  return '<section class="card"><div class="card-head"><div><div class="card-title">Zerodha executions</div><div class="card-sub">'+filtered.length+' imported fills · '+kiteFills.length+' saved · broker records kept separate from manual trades</div></div><span class="pill">KITE IMPORT</span></div>'+
-  (filtered.length?'<div class="broker-table-wrap"><table class="broker-table"><thead><tr><th>Date / time</th><th>Symbol</th><th>Side</th><th>Exchange</th><th>Product</th><th>Qty</th><th>Avg price</th><th>Trade ID</th></tr></thead><tbody>'+
-   filtered.slice(0,250).map(fill=>{const historical=String(fill.trade_id||'').startsWith('HISTORICAL:');return '<tr><td>'+dateText(fill.trade_date)+'<div class="subline">'+esc(fill.fill_timestamp||'')+'</div></td><td><b>'+esc(fill.tradingsymbol)+'</b></td><td><span class="pill '+(fill.transaction_type==='SELL'?'short':'')+'">'+esc(fill.transaction_type)+'</span></td><td>'+esc(fill.exchange||'—')+'</td><td>'+esc(fill.product||'—')+'</td><td>'+number(fill.quantity)+'</td><td>'+money(fill.average_price)+'</td><td>'+esc(historical?String(fill.trade_id).replace(/^HISTORICAL:/,''):fill.trade_id)+(historical?' <span class="pill">HISTORY</span>':'')+'</td></tr>';}).join('')+
+  (filtered.length?'<div class="broker-table-wrap"><table class="broker-table" id="kiteFillsTable"><thead><tr>'+sortTh('Date / time','kiteFillsTable',0)+sortTh('Symbol','kiteFillsTable',1)+sortTh('Side','kiteFillsTable',2)+sortTh('Exchange','kiteFillsTable',3)+sortTh('Product','kiteFillsTable',4)+sortTh('Qty','kiteFillsTable',5)+sortTh('Avg price','kiteFillsTable',6)+sortTh('Trade ID','kiteFillsTable',7)+'</tr></thead><tbody>'+
+   filtered.slice(0,250).map(fill=>{const historical=String(fill.trade_id||'').startsWith('HISTORICAL:');return '<tr><td data-sort-value="'+esc(fill.trade_date+' '+(fill.fill_timestamp||''))+'">'+dateText(fill.trade_date)+'<div class="subline">'+esc(fill.fill_timestamp||'')+'</div></td><td data-sort-value="'+esc(fill.tradingsymbol)+'"><b>'+esc(fill.tradingsymbol)+'</b><td><span class="pill '+(fill.transaction_type==='SELL'?'short':'')+'">'+esc(fill.transaction_type)+'</span></td><td>'+esc(fill.exchange||'—')+'</td><td>'+esc(fill.product||'—')+'</td><td data-sort-value="'+Number(fill.quantity)+'">'+number(fill.quantity)+'</td><td data-sort-value="'+Number(fill.average_price)+'">'+money(fill.average_price)+'</td><td>'+esc(historical?String(fill.trade_id).replace(/^HISTORICAL:/,''):fill.trade_id)+(historical?' <span class="pill">HISTORY</span>':'')+'</td></tr>';}).join('')+
    '</tbody></table></div>':'<div class="broker-empty">No Zerodha executions have been synced yet. Keep the app connected during a trading day; new fills will be imported automatically.</div>')+
   '<div class="broker-notice" style="margin-top:12px">Each row is an individual exchange execution (partial fills can create multiple rows). Live executions sync from Kite each day; historical rows are marked HISTORY. These fills are not paired into completed buy/sell trades, so they are not added to manual journal win-rate or P&L calculations.</div></section>';
 }
@@ -781,9 +828,9 @@ async function kiteCall(action,method='GET',payload=null,query=null){
   if(!response.ok)throw new Error(result.error||'Zerodha request failed.');
   return result;
 }
-function brokerTable(rows,headers,rowBuilder,emptyText){
+function brokerTable(rows,headers,rowBuilder,emptyText,tableId='brokerSortableTable'){
  return '<div class="broker-table-wrap">'+(rows.length?
-  '<table class="broker-table"><thead><tr>'+headers.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+rows.map(rowBuilder).join('')+'</tbody></table>':
+  '<table class="broker-table" id="'+tableId+'"><thead><tr>'+headers.map((x,i)=>sortTh(x,tableId,i)).join('')+'</tr></thead><tbody>'+rows.map(rowBuilder).join('')+'</tbody></table>':
   '<div class="broker-empty">'+emptyText+'</div>')+'</div>';
 }
 function renderZerodha(){
@@ -833,15 +880,16 @@ function renderZerodhaUI(){
   return zerodhaFilterState.executionSide==='all'||String(t.transaction_type||'').toUpperCase()===zerodhaFilterState.executionSide;
  });
  const stats='<section class="broker-stats"><div class="broker-stat"><div class="broker-stat-label">Holdings</div><div class="broker-stat-value">'+number(holdings.length)+'</div></div><div class="broker-stat"><div class="broker-stat-label">Open positions</div><div class="broker-stat-value">'+number(openPositions.length)+'</div></div><div class="broker-stat"><div class="broker-stat-label">Orders</div><div class="broker-stat-value">'+number(orders.length)+'</div></div><div class="broker-stat"><div class="broker-stat-label">Executions</div><div class="broker-stat-value">'+number(executions.length)+'</div></div></section>';
- const holdingTable=brokerTable(filteredHoldings,['SYMBOL','QTY','AVG PRICE','LAST PRICE','P&L'],h=>'<tr><td><b>'+esc(h.tradingsymbol)+'</b></td><td>'+number(h.quantity)+'</td><td>'+money(h.average_price)+'</td><td>'+money(h.last_price)+'</td><td class="'+pnlClass(Number(h.pnl||0))+'">'+money(h.pnl)+'</td></tr>','No holdings match this filter.');
- const positionTable=brokerTable(filteredPositions,['SYMBOL','PRODUCT','QTY','AVG PRICE','P&L'],p=>'<tr><td><b>'+esc(p.tradingsymbol||'—')+'</b></td><td>'+esc(p.product||'—')+'</td><td>'+number(p.quantity)+'</td><td>'+money(p.average_price)+'</td><td class="'+pnlClass(Number(p.pnl||0))+'">'+money(p.pnl)+'</td></tr>','No open positions match this filter.');
- const executionTable=brokerTable(filteredExecutions.slice(0,50),['TIME','SYMBOL','SIDE','QTY','AVG PRICE'],t=>'<tr><td>'+esc(t.fill_timestamp||'—')+'</td><td><b>'+esc(t.tradingsymbol||'—')+'</b></td><td><span class="pill '+(String(t.transaction_type||'').toUpperCase()==='SELL'?'short':'')+'">'+esc(t.transaction_type||'—')+'</span></td><td>'+number(t.quantity)+'</td><td>'+money(t.average_price)+'</td></tr>','No executions match this filter.');
+ const holdingTable=brokerTable(filteredHoldings,['SYMBOL','QTY','AVG PRICE','LAST PRICE','P&L'],h=>'<tr><td><b>'+esc(h.tradingsymbol)+'</b></td><td>'+number(h.quantity)+'</td><td>'+money(h.average_price)+'</td><td>'+money(h.last_price)+'</td><td class="'+pnlClass(Number(h.pnl||0))+'">'+money(h.pnl)+'</td></tr>','No holdings match this filter.','zerodhaHoldingsTable');
+ const positionTable=brokerTable(filteredPositions,['SYMBOL','PRODUCT','QTY','AVG PRICE','P&L'],p=>'<tr><td><b>'+esc(p.tradingsymbol||'—')+'</b></td><td>'+esc(p.product||'—')+'</td><td>'+number(p.quantity)+'</td><td>'+money(p.average_price)+'</td><td class="'+pnlClass(Number(p.pnl||0))+'">'+money(p.pnl)+'</td></tr>','No open positions match this filter.','zerodhaPositionsTable');
+ const executionTable=brokerTable(filteredExecutions.slice(0,50),['TIME','SYMBOL','SIDE','QTY','AVG PRICE'],t=>'<tr><td>'+esc(t.fill_timestamp||'—')+'</td><td><b>'+esc(t.tradingsymbol||'—')+'</b></td><td><span class="pill '+(String(t.transaction_type||'').toUpperCase()==='SELL'?'short':'')+'">'+esc(t.transaction_type||'—')+'</span></td><td>'+number(t.quantity)+'</td><td>'+money(t.average_price)+'</td></tr>','No executions match this filter.','zerodhaExecutionsTable');
  snapshot.innerHTML='<section class="broker-notice">Auto-refresh is on: latest account snapshot is checked every 15 seconds while this page is open. A server-side backup sync also runs at 4:05 PM IST on weekdays when you have connected Zerodha in Trading Yogis that day. '+(kiteLastUpdatedAt?'Last updated '+esc(kiteLastUpdatedAt.toLocaleTimeString('en-IN'))+'.':'Waiting for first update.')+' This is periodic API refresh, not tick-by-tick live market data.</section>'+stats+
  '<section class="card"><div class="card-head"><div><div class="card-title">Holdings</div><div class="card-sub">'+number(filteredHoldings.length)+' of '+number(holdings.length)+' holdings</div></div></div><div class="table-filter-row"><input id="zerodhaHoldingsSearch" class="filter-control" placeholder="Search holdings symbol / exchange" value="'+esc(zerodhaFilterState.holdings)+'"></div>'+holdingTable+'</section>'+
  '<section class="card"><div class="card-head"><div><div class="card-title">Open positions</div><div class="card-sub">'+number(filteredPositions.length)+' of '+number(openPositions.length)+' open positions</div></div></div><div class="table-filter-row"><input id="zerodhaPositionsSearch" class="filter-control" placeholder="Search symbol / product" value="'+esc(zerodhaFilterState.positions)+'"></div>'+positionTable+'</section>'+
  '<section class="card"><div class="card-head"><div><div class="card-title">Executions</div><div class="card-sub">Showing up to 50 matching fills · '+number(filteredExecutions.length)+' match</div></div></div><div class="table-filter-row"><input id="zerodhaExecutionsSearch" class="filter-control" placeholder="Search symbol / order ID" value="'+esc(zerodhaFilterState.executions)+'"><select id="zerodhaExecutionSide" class="filter-control"><option value="all">BUY & SELL</option><option value="BUY" '+(zerodhaFilterState.executionSide==='BUY'?'selected':'')+'>BUY only</option><option value="SELL" '+(zerodhaFilterState.executionSide==='SELL'?'selected':'')+'>SELL only</option></select></div>'+executionTable+'</section>'+
  '<section class="card"><div class="card-title">Account profile</div><div class="card-sub" style="margin-top:7px">'+esc(profile.user_name||kiteStatus.userName||'Zerodha account')+' · '+esc(profile.email||'')+' · '+esc(profile.user_id||kiteStatus.userId||'')+'</div></section>';
  startKiteAutoRefresh();
+ applyStoredTableSorts();
 }
 async function connectZerodha(){
  const button=$('connectZerodha');if(button){button.disabled=true;button.textContent='Opening Zerodha…';}
@@ -1274,8 +1322,8 @@ function renderDailyReview(){
   ['Average winner',money(stats.avgWin),'Per winning cycle','positive'],
   ['Average loser',money(-stats.avgLoss),'Per losing cycle','negative']
  ].map(x=>'<div class="review-kpi"><div class="review-kpi-label">'+x[0]+'</div><div class="review-kpi-value '+(x[3]||'')+'">'+x[1]+'</div><div class="review-kpi-foot">'+x[2]+'</div></div>').join(''):'';
- const dailyRows=days.map(d=>'<tr class="daily-history-row" data-review-date="'+esc(d.date)+'" title="Click to review this day"><td>'+dateText(d.date)+'</td><td>'+number(d.count)+'</td><td>'+number(d.winRate)+'%</td><td class="'+pnlClass(d.grossPnl)+'"><strong>'+money(d.grossPnl)+'</strong></td><td class="negative">'+(d.biggestLoss?money(d.biggestLoss.grossPnl):'—')+'</td><td>'+number(d.maxLossStreak)+'</td></tr>').join('');
- const cycleRows=chosen.slice().sort((a,b)=>(a.openMs??0)-(b.openMs??0)).map((c,i)=>'<tr><td>'+number(i+1)+'</td><td><strong>'+esc(c.symbol)+'</strong><div class="subline">'+esc(c.exchange)+' · '+esc(c.product)+'</div></td><td><span class="review-pill '+(c.side==='SHORT'?'loss':'win')+'">'+c.side+'</span></td><td>'+number(c.closedQty)+'</td><td>'+money(c.entryAvg)+'</td><td>'+money(c.exitAvg)+'</td><td class="'+pnlClass(c.grossPnl)+'"><strong>'+money(c.grossPnl)+'</strong></td><td>'+reviewTimeLabel(c.openTime)+' – '+reviewTimeLabel(c.closeTime)+'</td><td>'+reviewDuration(c.durationMins)+'</td></tr>').join('');
+ const dailyRows=days.map(d=>'<tr class="daily-history-row" data-review-date="'+esc(d.date)+'" title="Click to review this day"><td data-sort-value="'+esc(d.date)+'">'+dateText(d.date)+'</td><td data-sort-value="'+d.count+'">'+number(d.count)+'</td><td data-sort-value="'+d.winRate+'">'+number(d.winRate)+'%</td><td data-sort-value="'+d.grossPnl+'" class="'+pnlClass(d.grossPnl)+'"><strong>'+money(d.grossPnl)+'</strong></td><td data-sort-value="'+(d.biggestLoss?d.biggestLoss.grossPnl:'')+'" class="negative">'+(d.biggestLoss?money(d.biggestLoss.grossPnl):'—')+'</td><td data-sort-value="'+d.maxLossStreak+'">'+number(d.maxLossStreak)+'</td></tr>').join('');
+ const cycleRows=chosen.slice().map((c,i)=>'<tr><td data-sort-value="'+(i+1)+'">'+number(i+1)+'</td><td data-sort-value="'+esc(c.symbol)+'"><strong>'+esc(c.symbol)+'</strong><div class="subline">'+esc(c.exchange)+' · '+esc(c.product)+'</div></td><td data-sort-value="'+c.side+'"><span class="review-pill '+(c.side==='SHORT'?'loss':'win')+'">'+c.side+'</span></td><td data-sort-value="'+Number(c.closedQty)+'">'+number(c.closedQty)+'</td><td data-sort-value="'+Number(c.entryAvg)+'">'+money(c.entryAvg)+'</td><td data-sort-value="'+Number(c.exitAvg)+'">'+money(c.exitAvg)+'</td><td data-sort-value="'+Number(c.grossPnl)+'" class="'+pnlClass(c.grossPnl)+'"><strong>'+money(c.grossPnl)+'</strong></td><td data-sort-value="'+esc((c.openTime||'')+' '+(c.closeTime||''))+'">'+reviewTimeLabel(c.openTime)+' – '+reviewTimeLabel(c.closeTime)+'</td><td data-sort-value="'+(Number.isFinite(c.durationMins)?c.durationMins:'')+'">'+reviewDuration(c.durationMins)+'</td></tr>').join('');
  const insightMarkup=findings.length?findings.map((f,i)=>'<div class="review-insight '+(chosen.length&&dayStats.grossPnl<0?'warning':'')+'"><strong>'+((i===0&&dayStats.grossPnl<0)?'Review signal':'Observation '+(i+1))+'</strong>'+esc(f)+'</div>').join(''):'<div class="review-empty">No review signals for this selection. Select a day with completed trades to inspect it.</div>';
  const recentDays=days.slice(0,10).reverse(),maxMagnitude=Math.max(1,...recentDays.map(d=>Math.abs(d.grossPnl)));
  const bars=recentDays.map(d=>'<div class="review-bar-row"><span>'+esc(d.date.slice(5))+'</span><div class="review-bar-track"><div class="review-bar-fill '+(d.grossPnl<0?'loss':'')+'" style="width:'+Math.max(2,Math.abs(d.grossPnl)/maxMagnitude*100)+'%"></div></div><strong class="'+pnlClass(d.grossPnl)+'">'+money(d.grossPnl)+'</strong></div>').join('');
@@ -1290,9 +1338,10 @@ function renderDailyReview(){
    '<div class="review-kpi"><div class="review-kpi-label">Longest losing streak</div><div class="review-kpi-value">'+number(dayStats.maxLossStreak)+'</div><div class="review-kpi-foot">Consecutive losing cycles</div></div>'+
   '</div><div class="card-title" style="margin-top:22px">What needs your attention</div><div class="review-insights" style="margin-top:11px">'+insightMarkup+'</div>'+
   '<div class="review-toolbar" style="margin-top:22px"><div><div class="card-title">Completed trades on '+dateText(selectedReviewDate)+'</div><div class="card-sub">FIFO matched entries and exits · partial fills combined</div></div><button id="exportDailyReview" class="btn ghost small">Export this day CSV</button></div>'+
-  '<div class="review-table-wrap" style="margin-top:10px">'+(cycleRows?'<table class="review-table"><thead><tr><th>#</th><th>Instrument</th><th>Side</th><th>Qty</th><th>Avg entry</th><th>Avg exit</th><th>Gross P&L</th><th>Entry – exit</th><th>Hold</th></tr></thead><tbody>'+cycleRows+'</tbody></table>':'<div class="review-empty">No completed trades found for this date.</div>')+'</div></section>'+
+  '<div class="review-table-wrap" style="margin-top:10px">'+(cycleRows?'<table class="review-table" id="reviewCyclesTable"><thead><tr>'+sortTh('#','reviewCyclesTable',0)+sortTh('Instrument','reviewCyclesTable',1)+sortTh('Side','reviewCyclesTable',2)+sortTh('Qty','reviewCyclesTable',3)+sortTh('Avg entry','reviewCyclesTable',4)+sortTh('Avg exit','reviewCyclesTable',5)+sortTh('Gross P&L','reviewCyclesTable',6)+sortTh('Entry – exit','reviewCyclesTable',7)+sortTh('Hold','reviewCyclesTable',8)+'</tr></thead><tbody>'+cycleRows+'</tbody></table>':'<div class="review-empty">No completed trades found for this date.</div>')+'</div></section>'+
   '<section class="grid-main"><div class="card"><div class="card-title">Recent daily P&L · filtered</div><div class="card-sub" style="margin:5px 0 16px">Most recent 10 active sessions</div><div class="review-bar-list">'+bars+'</div></div><div class="card"><div class="card-title">Overall review signals · filtered</div><div class="risk-line"><span class="muted">Average P&L per cycle</span><strong class="'+pnlClass(stats.expectancy)+'">'+money(stats.expectancy)+'</strong></div><div class="risk-line"><span class="muted">Average win / loss</span><strong>'+money(stats.avgWin)+' / '+money(-stats.avgLoss)+'</strong></div><div class="risk-line"><span class="muted">Average hold · winners</span><strong>'+reviewDuration(stats.avgWinHold)+'</strong></div><div class="risk-line"><span class="muted">Average hold · losers</span><strong>'+reviewDuration(stats.avgLossHold)+'</strong></div><div class="risk-line"><span class="muted">Longest losing streak</span><strong>'+number(stats.maxLossStreak)+'</strong></div><div class="risk-line"><span class="muted">Unmatched positions</span><strong>'+number(openPositions.length)+'</strong></div><div class="card-sub" style="line-height:1.7;margin-top:10px">A negative expectancy or profit factor below 1 is a historical warning, not a prediction. Check fees separately; the Tradebook CSV does not provide a complete net-of-charges result.</div></div></section>'+
-  '<section class="card"><div class="card-title">Daily history · '+number(days.length)+' active days in this selection</div><div class="card-sub" style="margin-top:5px">Select a row to open that day in the review above.</div><div class="review-table-wrap" style="margin-top:12px">'+(dailyRows?'<table class="review-table"><thead><tr><th>Date</th><th>Trades</th><th>Win rate</th><th>Gross P&L</th><th>Largest loss</th><th>Max loss streak</th></tr></thead><tbody>'+dailyRows+'</tbody></table>':'<div class="review-empty">No active days match these filters.</div>')+'</div></section>':'');
+  '<section class="card"><div class="card-title">Daily history · '+number(days.length)+' active days in this selection</div><div class="card-sub" style="margin-top:5px">Select a row to open that day in the review above.</div><div class="review-table-wrap" style="margin-top:12px">'+(dailyRows?'<table class="review-table" id="dailyHistoryTable"><thead><tr>'+sortTh('Date','dailyHistoryTable',0)+sortTh('Trades','dailyHistoryTable',1)+sortTh('Win rate','dailyHistoryTable',2)+sortTh('Gross P&L','dailyHistoryTable',3)+sortTh('Largest loss','dailyHistoryTable',4)+sortTh('Max loss streak','dailyHistoryTable',5)+'</tr></thead><tbody>'+dailyRows+'</tbody></table>':'<div class="review-empty">No active days match these filters.</div>')+'</div></section>':'');
+ applyStoredTableSorts();
 }
 function renderPage(){
  if(!['dashboard','journal','zerodha','daily-review'].includes(currentPage))stopKiteAutoRefresh();
@@ -1436,6 +1485,7 @@ $('pageContent').addEventListener('change',async e=>{
  if(id==='zerodhaExecutionSide'){zerodhaFilterState.executionSide=e.target.value;renderZerodhaUI();return;}
 });
 $('pageContent').addEventListener('click',async e=>{
+ const sortHeader=e.target.closest('th.sortable-th');if(sortHeader){handleSortableHeaderClick(sortHeader);return;}
  if(e.target.closest('#exportDailyReview')){exportDailyReviewCsv();return;}
  if(e.target.closest('#resetJournalFilters')){Object.assign(journalFilterState,{search:'',market:'all',side:'all',status:'all',from:'',to:''});renderJournal();return;}
  if(e.target.closest('#resetAnalyticsFilters')){Object.assign(analyticsFilterState,{range:'all',search:'',market:'all',side:'all',outcome:'all'});renderAnalytics();return;}
