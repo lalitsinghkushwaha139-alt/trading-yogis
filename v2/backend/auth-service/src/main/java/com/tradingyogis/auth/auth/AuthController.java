@@ -67,7 +67,7 @@ public class AuthController {
 
     @PostMapping("/refresh")
     public ResponseEntity<AuthResponse> refresh(
-            @CookieValue(name = "\${app.security.refresh-cookie.name:TY_REFRESH}", required = false) String refreshToken,
+            @CookieValue(name = "TY_REFRESH", required = false) String refreshToken,
             @RequestHeader(value = HttpHeaders.ORIGIN, required = false) String origin) {
         assertAllowedOrigin(origin);
         return withSession(authService.refresh(refreshToken));
@@ -75,7 +75,7 @@ public class AuthController {
 
     @PostMapping("/logout")
     public ResponseEntity<Void> logout(
-            @CookieValue(name = "\${app.security.refresh-cookie.name:TY_REFRESH}", required = false) String refreshToken,
+            @CookieValue(name = "TY_REFRESH", required = false) String refreshToken,
             @RequestHeader(value = HttpHeaders.ORIGIN, required = false) String origin) {
         assertAllowedOrigin(origin);
         authService.logout(refreshToken);
