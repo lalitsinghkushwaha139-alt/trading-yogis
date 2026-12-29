@@ -66,7 +66,7 @@ public class SecurityConfiguration {
 
     @Bean
     CorsConfigurationSource corsConfigurationSource(
-            @Value("\${app.cors.allowed-origin}") String frontendOrigin) {
+            @Value("${app.cors.allowed-origin}") String frontendOrigin) {
         CorsConfiguration configuration = new CorsConfiguration();
         configuration.setAllowedOrigins(List.of(frontendOrigin));
         configuration.setAllowedMethods(List.of("GET", "POST", "OPTIONS"));
