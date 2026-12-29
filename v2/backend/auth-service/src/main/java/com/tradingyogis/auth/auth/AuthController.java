@@ -22,12 +22,17 @@ import org.springframework.web.server.ResponseStatusException;
 import com.tradingyogis.auth.auth.dto.AuthResponse;
 import com.tradingyogis.auth.auth.dto.LoginRequest;
 import com.tradingyogis.auth.auth.dto.SignUpRequest;
+import com.tradingyogis.auth.auth.dto.PasswordForgotRequest;
+import com.tradingyogis.auth.auth.dto.PasswordResetRequest;
+import com.tradingyogis.auth.password.PasswordResetService;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/auth")
 public class AuthController {
 
     private final AuthService authService;
+    private final PasswordResetService passwordResetService;
     private final String refreshCookieName;
     private final boolean refreshCookieSecure;
     private final String refreshCookieSameSite;
@@ -36,12 +41,14 @@ public class AuthController {
 
     public AuthController(
             AuthService authService,
+            PasswordResetService passwordResetService,
             @Value("${app.security.refresh-cookie.name:TY_REFRESH}") String refreshCookieName,
             @Value("${app.security.refresh-cookie.secure:false}") boolean refreshCookieSecure,
             @Value("${app.security.refresh-cookie.same-site:Lax}") String refreshCookieSameSite,
             @Value("${app.security.refresh-token-days:14}") long refreshTokenDays,
             @Value("${app.cors.allowed-origin}") String frontendOrigin) {
         this.authService = authService;
+        this.passwordResetService = passwordResetService;
         this.refreshCookieName = refreshCookieName;
         this.refreshCookieSecure = refreshCookieSecure;
         this.refreshCookieSameSite = refreshCookieSameSite;
@@ -63,6 +70,26 @@ public class AuthController {
             @RequestHeader(value = HttpHeaders.ORIGIN, required = false) String origin) {
         assertAllowedOrigin(origin);
         return withSession(authService.login(request));
+    }
+
+    @PostMapping(value = "/password/forgot", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<Map<String, String>> forgotPassword(
+            @Valid @RequestBody PasswordForgotRequest request,
+            @RequestHeader(value = HttpHeaders.ORIGIN, required = false) String origin) {
+        assertAllowedOrigin(origin);
+        passwordResetService.requestPasswordReset(request.email());
+        return ResponseEntity.ok(Map.of("message",
+                "If an account exists for that email, a password reset link has been sent."));
+    }
+
+    @PostMapping(value = "/password/reset", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<Map<String, String>> resetPassword(
+            @Valid @RequestBody PasswordResetRequest request,
+            @RequestHeader(value = HttpHeaders.ORIGIN, required = false) String origin) {
+        assertAllowedOrigin(origin);
+        passwordResetService.resetPassword(request.token(), request.password());
+        return ResponseEntity.ok(Map.of("message",
+                "Your password has been updated. Sign in with your new password."));
     }
 
     @PostMapping("/refresh")

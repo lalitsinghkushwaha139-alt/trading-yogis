@@ -9,6 +9,11 @@ V2 is isolated under `v2/` and on dedicated Git branches. The V1 app at the repo
 - PostgreSQL schema and Flyway migrations.
 - GraphQL session verification.
 
+## Account password reset
+- Single-use, hashed password-reset tokens with a 30-minute expiry.
+- Email delivery through Resend using server-only `RESEND_API_KEY` and `PASSWORD_RESET_FROM` variables.
+- Successful password reset revokes all existing refresh-token sessions.
+
 ## Phase 3 — Zerodha read-only integration
 - Server-side Kite Connect v3 login flow with a five-minute, one-time OAuth state.
 - Broker API secret and access token stay on the backend.
@@ -17,6 +22,8 @@ V2 is isolated under `v2/` and on dedicated Git branches. The V1 app at the repo
 - Fetch orders, executed trades, net/day positions and holdings.
 - Session expiry tracked to the documented 6 AM IST expiry.
 - Read-only in this phase: no order placement, modification or cancellation.
+
+Configure `RESEND_API_KEY` (Sending access only) and `PASSWORD_RESET_FROM` (an address on a verified Resend domain) in the backend project for password reset email delivery.
 
 ## Backend environment variables
 

@@ -41,6 +41,7 @@ public class AppUser {
     public UUID getId() { return id; }
     public String getEmail() { return email; }
     public String getPasswordHash() { return passwordHash; }
+    public void changePasswordHash(String passwordHash) { this.passwordHash = passwordHash; }
     public String getRole() { return role; }
     public Instant getCreatedAt() { return createdAt; }
 }

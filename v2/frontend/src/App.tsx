@@ -26,18 +26,54 @@ async function kiteRequest<T>(path: string, method = "GET"): Promise<T> {
 }
 
 function AuthScreen() {
-  const { signIn, signUp } = useAuth();
-  const [mode, setMode] = useState<"login" | "register">("login");
+  const { signIn, signUp, requestPasswordReset, resetPassword } = useAuth();
+  type AuthMode = "login" | "register" | "forgot" | "reset";
+  const [resetToken] = useState(() => new URLSearchParams(window.location.search).get("resetToken") || "");
+  const [mode, setMode] = useState<AuthMode>(() =>
+    new URLSearchParams(window.location.search).has("resetToken") ? "reset" : "login"
+  );
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  async function submit(event: FormEvent) {
-    event.preventDefault(); setError(""); setBusy(true);
-    try { if (mode === "login") await signIn(email, password); else await signUp(email, password); }
-    catch (err) { setError(err instanceof Error ? err.message : "Could not sign in."); }
-    finally { setBusy(false); }
+  const [notice, setNotice] = useState("");
+
+  function changeMode(next: AuthMode) {
+    setMode(next); setError(""); setNotice(""); setPassword(""); setConfirmPassword("");
   }
+
+  async function submit(event: FormEvent) {
+    event.preventDefault(); setError(""); setNotice(""); setBusy(true);
+    try {
+      if (mode === "login") await signIn(email, password);
+      else if (mode === "register") await signUp(email, password);
+      else if (mode === "forgot") {
+        await requestPasswordReset(email);
+        setNotice("If an account exists for this email, a password reset link has been sent. Check your inbox and spam folder.");
+      } else {
+        if (!resetToken) throw new Error("This reset link is missing or invalid. Request a new one.");
+        if (password !== confirmPassword) throw new Error("The new passwords do not match.");
+        await resetPassword(resetToken, password);
+        setNotice("Password updated successfully. Sign in with your new password.");
+        setPassword(""); setConfirmPassword("");
+        window.history.replaceState({}, "", window.location.pathname);
+        setMode("login");
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not complete the request.");
+    } finally { setBusy(false); }
+  }
+
+  const heading = mode === "login" ? "Welcome back."
+    : mode === "register" ? "Create your account."
+    : mode === "forgot" ? "Reset your password."
+    : "Choose a new password.";
+  const description = mode === "login" ? "Sign in to continue to Trading Yogis."
+    : mode === "register" ? "Your account will be protected with JWT authentication."
+    : mode === "forgot" ? "Enter your registered email and we’ll send you a secure reset link."
+    : "Create a new password for your Trading Yogis V2 account.";
+
   return (
     <main className="auth-layout">
       <section className="auth-aside">
@@ -50,20 +86,32 @@ function AuthScreen() {
       <section className="auth-panel-wrap">
         <form className="auth-panel" onSubmit={submit}>
           <div className="panel-topline"><span>YOUR WORKSPACE</span><span className="version-pill">V2.0 FOUNDATION</span></div>
-          <h2>{mode === "login" ? "Welcome back." : "Create your account."}</h2>
-          <p className="muted">{mode === "login" ? "Sign in to continue to Trading Yogis." : "Your account will be protected with JWT authentication."}</p>
-          <label>Email address</label><input type="email" autoComplete="email" required value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com" />
-          <label>Password</label><input type="password" autoComplete={mode === "login" ? "current-password" : "new-password"} minLength={10} required value={password} onChange={e => setPassword(e.target.value)} placeholder="At least 10 characters" />
+          <h2>{heading}</h2><p className="muted">{description}</p>
+          {(mode === "login" || mode === "register" || mode === "forgot") && <>
+            <label>Email address</label><input type="email" autoComplete="email" required value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com" />
+          </>}
+          {(mode === "login" || mode === "register" || mode === "reset") && <>
+            <label>{mode === "reset" ? "New password" : "Password"}</label>
+            <input type="password" autoComplete={mode === "login" ? "current-password" : "new-password"} minLength={10} maxLength={72} required value={password} onChange={e => setPassword(e.target.value)} placeholder="At least 10 characters" />
+          </>}
+          {mode === "reset" && <>
+            <label>Confirm new password</label><input type="password" autoComplete="new-password" minLength={10} maxLength={72} required value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} placeholder="Enter the new password again" />
+          </>}
           {error && <div className="form-error" role="alert">{error}</div>}
-          <button className="primary-button" disabled={busy}>{busy ? "Please wait…" : mode === "login" ? "Sign in securely" : "Create account"}</button>
-          <button className="text-button" type="button" onClick={() => { setMode(mode === "login" ? "register" : "login"); setError(""); }}>{mode === "login" ? "New to Trading Yogis? Create an account" : "Already have an account? Sign in"}</button>
-          <div className="security-note"><span className="security-dot" /> JWT-secured API · Refresh token stored in an HttpOnly cookie</div>
+          {notice && <div className="notice" role="status">{notice}</div>}
+          <button className="primary-button" disabled={busy}>{busy ? "Please wait…" : mode === "login" ? "Sign in securely" : mode === "register" ? "Create account" : mode === "forgot" ? "Send reset link" : "Update password"}</button>
+          {mode === "login" && <>
+            <button className="text-button" type="button" onClick={() => changeMode("forgot")}>Forgot password?</button>
+            <button className="text-button" type="button" onClick={() => changeMode("register")}>New to Trading Yogis? Create an account</button>
+          </>}
+          {mode === "register" && <button className="text-button" type="button" onClick={() => changeMode("login")}>Already have an account? Sign in</button>}
+          {(mode === "forgot" || mode === "reset") && <button className="text-button" type="button" onClick={() => changeMode("login")}>Back to sign in</button>}
+          <div className="security-note"><span className="security-dot" /> Secure account access · Single-use email reset link</div>
         </form>
       </section>
     </main>
   );
 }
-
 function InstrumentTable({ title, rows }: { title: string; rows: KiteInstrument[] }) {
   return (
     <section className="kite-table-card">

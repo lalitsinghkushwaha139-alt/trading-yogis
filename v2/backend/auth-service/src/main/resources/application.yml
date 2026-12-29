@@ -59,6 +59,10 @@ app:
       name: ${REFRESH_COOKIE_NAME:TY_REFRESH}
       secure: ${REFRESH_COOKIE_SECURE:false}
       same-site: ${REFRESH_COOKIE_SAME_SITE:Lax}
+  email:
+    resend-api-key: ${RESEND_API_KEY:}
+    password-reset-from: ${PASSWORD_RESET_FROM:}
+    password-reset-ttl-minutes: ${PASSWORD_RESET_TTL_MINUTES:30}
   zerodha:
     api-key: ${KITE_API_KEY:}
     api-secret: ${KITE_API_SECRET:}
