@@ -266,6 +266,91 @@
 .ai-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .ai-answer{white-space:pre-wrap;line-height:1.8;margin-top:14px;font-size:13px;font-family:inherit;color:var(--text)}
 
+
+/* AI Trade Intelligence — visual report cards */
+.ai-report-shell{overflow:hidden}
+.ai-report-hero{display:flex;justify-content:space-between;align-items:flex-start;gap:18px;padding:22px;border:1px solid var(--line);border-radius:16px;background:linear-gradient(125deg,#28101f,#130d13 68%);position:relative;overflow:hidden}
+.ai-report-hero:after{content:"";position:absolute;width:220px;height:220px;border:1px solid #ff4fa31f;border-radius:50%;right:-70px;top:-115px;box-shadow:0 0 0 26px #ff4fa308,0 0 0 54px #ff4fa305}
+.ai-report-eyebrow,.ai-answer-kicker{font-size:10px;font-weight:800;letter-spacing:1.8px;color:var(--pink-soft)}
+.ai-report-title,.ai-answer-title{font:800 23px Manrope;letter-spacing:-.5px;margin-top:8px}
+.ai-report-summary{max-width:970px;font-size:13px;line-height:1.8;color:var(--text);margin:12px 0 0;position:relative;z-index:1}
+.ai-report-generated{font-size:10px;color:var(--muted);margin-top:13px}
+.ai-report-stamp{flex:0 0 68px;height:68px;display:grid;place-content:center;text-align:center;border:1px solid #ff4fa35c;border-radius:16px;color:var(--pink-soft);font:800 12px/1.35 Manrope;transform:rotate(5deg);background:#ff4fa30b;z-index:1}
+.ai-report-metrics{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-top:14px}
+.ai-metric{min-width:0;padding:15px;border:1px solid var(--line);border-radius:13px;background:var(--panel2)}
+.ai-metric-label{font-size:10px;color:var(--muted);font-weight:700;letter-spacing:.4px}
+.ai-metric-value{font:800 19px Manrope;margin-top:9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ai-metric-note{font-size:10px;line-height:1.5;color:var(--muted);margin-top:5px}
+.ai-metric-good{border-color:#246d48;background:linear-gradient(145deg,#10231a,var(--panel2))}
+.ai-metric-risk{border-color:#883047;background:linear-gradient(145deg,#2b111b,var(--panel2))}
+.ai-metric-positive{border-color:#246d48}
+.ai-metric-negative{border-color:#883047}
+.ai-report-footnote{font-size:10px;line-height:1.6;color:var(--muted);padding:10px 2px 2px}
+.ai-report-section-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:16px}
+.ai-findings-group{padding:15px;border:1px solid var(--line);border-radius:15px;background:var(--panel)}
+.ai-group-risk{border-color:#713044}
+.ai-group-strength{border-color:#285f43}
+.ai-group-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}
+.ai-group-title{font:800 13px Manrope;display:flex;gap:8px;align-items:center}
+.ai-group-title span{width:23px;height:23px;border-radius:7px;display:grid;place-items:center;background:#ff4fa319;color:var(--pink-soft)}
+.ai-group-strength .ai-group-title span{background:#4ade8018;color:#4ade80}
+.ai-group-risk .ai-group-title span{background:#ff334f19;color:#ff7083}
+.ai-group-subtitle{font-size:10px;line-height:1.5;color:var(--muted);margin-top:4px}
+.ai-count{min-width:25px;height:25px;border-radius:50%;display:grid;place-items:center;border:1px solid var(--line);color:var(--muted);font-size:10px;font-weight:800}
+.ai-findings-list{display:grid;gap:9px}
+.ai-finding{padding:12px;border:1px solid var(--line);border-left:3px solid var(--pink);border-radius:11px;background:var(--panel2)}
+.ai-finding-strength{border-left-color:var(--profit)}
+.ai-finding-risk{border-left-color:var(--red)}
+.ai-finding-experiment{border-left-color:var(--pink-soft)}
+.ai-finding-top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.ai-finding-number{font:800 10px Manrope;color:var(--muted);letter-spacing:1px}
+.ai-confidence{font-size:9px;font-weight:800;padding:4px 7px;border-radius:20px;background:#38202d;color:var(--pink-soft)}
+.ai-confidence-high{background:#123321;color:#65e69a}
+.ai-confidence-medium{background:#392a13;color:#f3c46a}
+.ai-confidence-low,.ai-confidence-unknown{background:#35202c;color:#d7a7c0}
+.ai-finding-title{font:700 12px Manrope;margin-top:8px}
+.ai-finding-detail{font-size:11px;line-height:1.7;color:var(--muted);margin-top:5px;overflow-wrap:anywhere}
+.ai-evidence{margin-top:9px;border-top:1px solid var(--line);padding-top:8px}
+.ai-evidence summary{cursor:pointer;color:var(--pink-soft);font-size:10px;font-weight:700}
+.ai-evidence-text{font-size:10px;line-height:1.6;color:var(--muted);margin-top:7px;overflow-wrap:anywhere}
+.ai-evidence-confidence{font-size:10px;color:var(--muted);margin-top:6px}
+.ai-caveats{margin-top:15px;padding:14px;border:1px solid #7b4b25;border-radius:12px;background:#24190f}
+.ai-caveats-title{font:800 11px Manrope;color:#f0bd75;margin-bottom:7px}
+.ai-caveat-item{font-size:10px;line-height:1.7;color:var(--muted);margin-top:4px}
+.ai-report-last-line{font-size:11px;line-height:1.7;color:var(--pink-soft);padding:14px 2px 0}
+.ai-answer-shell{border-color:#69304e}
+.ai-answer-main{font-size:14px;line-height:1.85;padding:17px;margin-top:13px;border:1px solid var(--line);border-radius:13px;background:var(--panel2);white-space:pre-wrap}
+.ai-answer-section-title{font:800 12px Manrope;margin:16px 0 10px}
+.journal-pagination{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding-top:14px;margin-top:12px;border-top:1px solid var(--line)}
+.pagination-summary{font-size:11px;color:var(--muted)}
+.pagination-summary strong{color:var(--text)}
+.pagination-controls{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.page-size-label{display:flex;align-items:center;gap:6px;font-size:10px;color:var(--muted);margin-right:5px}
+.page-size-label .filter-control{width:64px;padding:7px 8px}
+.page-btn{min-width:31px;height:31px;padding:0 8px;border:1px solid var(--line);border-radius:8px;background:var(--panel2);color:var(--muted);font-size:10px;font-weight:800}
+.page-btn:hover:not(:disabled),.page-btn.active{border-color:var(--pink);background:#321226;color:var(--pink-soft)}
+.page-btn:disabled{opacity:.35;cursor:not-allowed}
+.page-btn.page-step{padding:0 10px}
+.pagination-ellipsis{padding:0 3px;color:var(--muted);font-size:12px}
+@media(max-width:1000px){.ai-report-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:760px){.ai-report-section-grid{grid-template-columns:1fr}.ai-report-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.ai-report-hero{padding:16px}.ai-report-title,.ai-answer-title{font-size:19px}.ai-report-stamp{flex-basis:54px;height:54px;font-size:10px}.journal-pagination{align-items:flex-start}.pagination-controls{width:100%}}
+@media(max-width:420px){.ai-report-metrics{grid-template-columns:1fr 1fr}.pagination-controls{gap:4px}.page-btn{min-width:28px}.page-size-label{margin-right:0}}
+:root[data-theme="light"] .ai-report-hero{background:linear-gradient(125deg,#f9e2ed,#fffafd 68%);border-color:#e8c7d7}
+:root[data-theme="light"] .ai-report-stamp{background:#fae5ef}
+:root[data-theme="light"] .ai-metric{background:#fff}
+:root[data-theme="light"] .ai-metric-good{background:#effaf3;border-color:#b8e5c6}
+:root[data-theme="light"] .ai-metric-risk{background:#fff1f3;border-color:#efc3cc}
+:root[data-theme="light"] .ai-group-strength{border-color:#b8e5c6}
+:root[data-theme="light"] .ai-group-risk{border-color:#efc3cc}
+:root[data-theme="light"] .ai-finding{background:#fff}
+:root[data-theme="light"] .ai-confidence-high{background:#e5f7ec;color:#176d3e}
+:root[data-theme="light"] .ai-confidence-medium{background:#fff4dc;color:#906000}
+:root[data-theme="light"] .ai-confidence-low,:root[data-theme="light"] .ai-confidence-unknown{background:#f5eaf0;color:#8b4a6a}
+:root[data-theme="light"] .ai-caveats{background:#fff8ed;border-color:#efd5a8}
+:root[data-theme="light"] .ai-caveats-title{color:#91600f}
+:root[data-theme="light"] .ai-answer-main{background:#fff}
+:root[data-theme="light"] .page-btn:hover:not(:disabled),:root[data-theme="light"] .page-btn.active{background:#f9e3ee;color:#bd1e68}
+
 </style>
 </head>
 <body>
@@ -374,6 +459,7 @@ let coachFocusQuestion = '';
 let tradingAIStatus = null;
 let tradingAIStatusLoading = false;
 let tradingAIResult = null;
+let tradingAIResultAt = null;
 let tradingAIMode = 'analyze';
 let tradingAIQuestion = '';
 let tradingAIMessage = '';
@@ -383,6 +469,9 @@ let tradingAIDataMeta = null;
 let historyImportMessage = '';
 let historyImportBusy = false;
 let currentPage = 'dashboard';
+let journalPage = 1;
+let journalPageSize = 25;
+let journalRecordsLimitHit = false;
 let editingId = null;
 let calendarMonth = new Date(new Date().getFullYear(),new Date().getMonth(),1);
 let selectedChartSymbol = 'NSE:NIFTY';
@@ -476,9 +565,19 @@ const showApp = (user) => {
 const showAuth = () => { currentUser=null; $('appView').classList.add('hidden'); $('authView').classList.remove('hidden'); };
 async function loadTrades(){
   $('pageContent').innerHTML='<div class="card empty">Loading your journal…</div>';
-  const {data,error}=await db.from('trades').select('*').order('trade_date',{ascending:false}).limit(500);
-  if(error){$('pageContent').innerHTML='<div class="card empty"><strong>Could not load trades</strong>'+esc(error.message)+'</div>';return;}
-  trades=data||[]; renderPage();
+  const loaded=[],batchSize=1000,maxRows=10000;
+  for(let offset=0;offset<maxRows;offset+=batchSize){
+   const {data,error}=await db.from('trades').select('*').order('trade_date',{ascending:false}).range(offset,offset+batchSize-1);
+   if(error){$('pageContent').innerHTML='<div class="card empty"><strong>Could not load trades</strong>'+esc(error.message)+'</div>';return;}
+   const batch=data||[];
+   loaded.push(...batch);
+   if(batch.length<batchSize)break;
+  }
+  trades=loaded;
+  journalRecordsLimitHit=loaded.length>=maxRows;
+  const pageCount=Math.max(1,Math.ceil(getFilteredTrades().length/journalPageSize));
+  journalPage=Math.min(journalPage,pageCount);
+  renderPage();
 }
 function stat(label,value,foot,icon,cls=''){
  return '<div class="stat-card"><div class="stat-head"><span>'+label+'</span><span class="stat-icon">'+icon+'</span></div><div class="stat-value num '+cls+'">'+value+'</div><div class="stat-foot">'+foot+'</div></div>';
@@ -627,11 +726,33 @@ function renderCharts(){
  '<section class="chart-notice"><strong>Market-data note:</strong> This embedded chart is provided by TradingView. Its published Asia-Pacific widget market list shows BSE data as end-of-day, and some NSE symbols may not be available inside free website embeds. Do not use this chart for live order execution. A broker-authorised real-time feed will be needed for reliable intraday NSE prices.</section>';
  loadTradingViewChart();
 }
+function journalPaginationMarkup(total,pageCount,rangeStart,rangeEnd){
+ const pages=[];
+ if(pageCount<=5){for(let p=1;p<=pageCount;p++)pages.push(p);}
+ else if(journalPage<=3)pages.push(1,2,3,4,pageCount);
+ else if(journalPage>=pageCount-2)pages.push(1,pageCount-3,pageCount-2,pageCount-1,pageCount);
+ else pages.push(1,journalPage-1,journalPage,journalPage+1,pageCount);
+ let pageButtons='',previous=0;
+ pages.forEach(page=>{
+  if(page-previous>1)pageButtons+='<span class="pagination-ellipsis">…</span>';
+  pageButtons+='<button type="button" class="page-btn '+(page===journalPage?'active':'')+'" data-journal-page="'+page+'" aria-label="Go to page '+page+'" '+(page===journalPage?'aria-current="page"':'')+'>'+page+'</button>';
+  previous=page;
+ });
+ return '<div class="journal-pagination"><div class="pagination-summary">Showing <strong>'+number(rangeStart)+'–'+number(rangeEnd)+'</strong> of <strong>'+number(total)+'</strong> matching trades</div>'+
+  '<div class="pagination-controls"><label class="page-size-label">Rows <select id="journalPageSize" class="filter-control">'+[10,25,50,100].map(size=>'<option value="'+size+'" '+(journalPageSize===size?'selected':'')+'>'+size+'</option>').join('')+'</select></label>'+
+  '<button type="button" class="page-btn page-step" data-journal-page="prev" '+(journalPage<=1?'disabled':'')+'>‹ Prev</button>'+pageButtons+
+  '<button type="button" class="page-btn page-step" data-journal-page="next" '+(journalPage>=pageCount?'disabled':'')+'>Next ›</button></div></div>';
+}
 function renderJournal(){
  const sorted=getFilteredTrades();
- $('pageContent').innerHTML='<section class="card"><div class="journal-toolbar"><div><div class="section-title">All trades</div><div class="section-note">'+sorted.length+' shown · '+trades.length+' total records · P&L after charges</div></div><div class="journal-toolbar-actions"><button class="btn small" id="exportTrades">↓ Export CSV</button><button class="btn ghost small" id="resetJournalFilters">Clear filters</button><button class="btn primary" id="addTradeInline">＋ Add trade</button></div></div><div class="filter-grid"><input class="filter-control filter-search" id="filterSearch" placeholder="Search symbol, strategy or notes" value="'+esc(journalFilterState.search)+'"><select class="filter-control" id="filterMarket"><option value="all">All markets</option>'+['Equity','Futures','Options','Commodity','Currency'].map(v=>'<option value="'+v+'" '+(journalFilterState.market===v?'selected':'')+'>'+v+'</option>').join('')+'</select><select class="filter-control" id="filterSide"><option value="all">Long & short</option><option value="Long" '+(journalFilterState.side==='Long'?'selected':'')+'>Long</option><option value="Short" '+(journalFilterState.side==='Short'?'selected':'')+'>Short</option></select><select class="filter-control" id="filterStatus"><option value="all">All outcomes</option><option value="open" '+(journalFilterState.status==='open'?'selected':'')+'>Open</option><option value="closed" '+(journalFilterState.status==='closed'?'selected':'')+'>Closed</option><option value="win" '+(journalFilterState.status==='win'?'selected':'')+'>Winning</option><option value="loss" '+(journalFilterState.status==='loss'?'selected':'')+'>Losing</option></select><input class="filter-control" id="filterFrom" type="date" aria-label="From date" value="'+journalFilterState.from+'"><input class="filter-control" id="filterTo" type="date" aria-label="To date" value="'+journalFilterState.to+'"></div>'+
+ const pageCount=Math.max(1,Math.ceil(sorted.length/journalPageSize));
+ journalPage=Math.max(1,Math.min(journalPage,pageCount));
+ const start=(journalPage-1)*journalPageSize;
+ const pageRows=sorted.slice(start,start+journalPageSize);
+ const rangeStart=sorted.length?start+1:0,rangeEnd=Math.min(start+journalPageSize,sorted.length);
+ $('pageContent').innerHTML='<section class="card"><div class="journal-toolbar"><div><div class="section-title">All trades</div><div class="section-note">'+sorted.length+' matching records · '+trades.length+' total loaded · P&L after charges'+(journalRecordsLimitHit?' · 10,000-record display cap reached':'')+'</div></div><div class="journal-toolbar-actions"><button class="btn small" id="exportTrades">↓ Export CSV</button><button class="btn ghost small" id="resetJournalFilters">Clear filters</button><button class="btn primary" id="addTradeInline">＋ Add trade</button></div></div><div class="filter-grid"><input class="filter-control filter-search" id="filterSearch" placeholder="Search symbol, strategy or notes" value="'+esc(journalFilterState.search)+'"><select class="filter-control" id="filterMarket"><option value="all">All markets</option>'+['Equity','Futures','Options','Commodity','Currency'].map(v=>'<option value="'+v+'" '+(journalFilterState.market===v?'selected':'')+'>'+v+'</option>').join('')+'</select><select class="filter-control" id="filterSide"><option value="all">Long & short</option><option value="Long" '+(journalFilterState.side==='Long'?'selected':'')+'>Long</option><option value="Short" '+(journalFilterState.side==='Short'?'selected':'')+'>Short</option></select><select class="filter-control" id="filterStatus"><option value="all">All outcomes</option><option value="open" '+(journalFilterState.status==='open'?'selected':'')+'>Open</option><option value="closed" '+(journalFilterState.status==='closed'?'selected':'')+'>Closed</option><option value="win" '+(journalFilterState.status==='win'?'selected':'')+'>Winning</option><option value="loss" '+(journalFilterState.status==='loss'?'selected':'')+'>Losing</option></select><input class="filter-control" id="filterFrom" type="date" aria-label="From date" value="'+journalFilterState.from+'"><input class="filter-control" id="filterTo" type="date" aria-label="To date" value="'+journalFilterState.to+'"></div>'+
  (sorted.length?'<div class="table-wrap"><table id="journalTradesTable"><thead><tr>'+sortTh('Date','journalTradesTable',0)+sortTh('Symbol','journalTradesTable',1)+sortTh('Side','journalTradesTable',2)+sortTh('Qty','journalTradesTable',3)+sortTh('Entry','journalTradesTable',4)+sortTh('Exit','journalTradesTable',5)+sortTh('Net P&L','journalTradesTable',6)+sortTh('Status','journalTradesTable',7)+sortTh('Screenshot','journalTradesTable',8,false)+sortTh('Actions','journalTradesTable',9,false)+'</tr></thead><tbody>'+
- sorted.map(t=>{const p=pnl(t);return '<tr><td data-sort-value="'+esc(t.trade_date)+'">'+dateText(t.trade_date)+'</td><td data-sort-value="'+esc(t.symbol)+'"><strong>'+esc(t.symbol)+'</strong><div class="subline">'+esc(t.strategy||t.market||'')+'</div></td><td data-sort-value="'+esc(t.side)+'"><span class="pill '+(t.side==='Short'?'short':'')+'">'+esc(t.side)+'</span></td><td data-sort-value="'+Number(t.quantity)+'">'+number(t.quantity)+'</td><td data-sort-value="'+Number(t.entry_price)+'">'+money(t.entry_price)+'</td><td data-sort-value="'+(p===null?'':Number(t.exit_price))+'">'+(p===null?'—':money(t.exit_price))+'</td><td data-sort-value="'+(p===null?'':p)+'" class="'+(p===null?'':pnlClass(p))+'"><strong>'+(p===null?'—':money(p))+'</strong></td><td data-sort-value="'+(p===null?'Open':'Closed')+'"><span class="pill '+(p===null?'open':'')+'">'+(p===null?'Open':'Closed')+'</span></td><td>'+(t.screenshot_path?'<button class="btn small" data-view-shot="'+esc(t.screenshot_path)+'">View</button>':'—')+'</td><td><button class="btn small" data-edit="'+t.id+'">'+(p===null?'Close / Edit':'Edit')+'</button> <button class="btn small danger" data-delete="'+t.id+'">Delete</button></td></tr>';}).join('')+'</tbody></table></div>':'<div class="empty"><strong>Your journal is ready</strong>No trades recorded yet. Add your first trade to see it here.</div>')+'</section>'+
+ pageRows.map(t=>{const p=pnl(t);return '<tr><td data-sort-value="'+esc(t.trade_date)+'">'+dateText(t.trade_date)+'</td><td data-sort-value="'+esc(t.symbol)+'"><strong>'+esc(t.symbol)+'</strong><div class="subline">'+esc(t.strategy||t.market||'')+'</div></td><td data-sort-value="'+esc(t.side)+'"><span class="pill '+(t.side==='Short'?'short':'')+'">'+esc(t.side)+'</span></td><td data-sort-value="'+Number(t.quantity)+'">'+number(t.quantity)+'</td><td data-sort-value="'+Number(t.entry_price)+'">'+money(t.entry_price)+'</td><td data-sort-value="'+(p===null?'':Number(t.exit_price))+'">'+(p===null?'—':money(t.exit_price))+'</td><td data-sort-value="'+(p===null?'':p)+'" class="'+(p===null?'':pnlClass(p))+'"><strong>'+(p===null?'—':money(p))+'</strong></td><td data-sort-value="'+(p===null?'Open':'Closed')+'"><span class="pill '+(p===null?'open':'')+'">'+(p===null?'Open':'Closed')+'</span></td><td>'+(t.screenshot_path?'<button class="btn small" data-view-shot="'+esc(t.screenshot_path)+'">View</button>':'—')+'</td><td><button class="btn small" data-edit="'+t.id+'">'+(p===null?'Close / Edit':'Edit')+'</button> <button class="btn small danger" data-delete="'+t.id+'">Delete</button></td></tr>';}).join('')+'</tbody></table></div>'+journalPaginationMarkup(sorted.length,pageCount,rangeStart,rangeEnd):'<div class="empty"><strong>'+ (trades.length?'No matching trades':'Your journal is ready')+'</strong>'+(trades.length?'Try changing or clearing the filters.':'No trades recorded yet. Add your first trade to see it here.')+'</div>')+'</section>'+
  '<section class="card"><div class="card-title">A useful journal habit</div><div class="card-sub" style="line-height:1.7;margin-top:8px">Record the reason for every entry, your planned stop loss, and one lesson after the trade closes. Consistent notes make your statistics more useful over time.</div></section>'+
  renderHistoricalImportCard()+renderKiteFillsSection();
  applyStoredTableSorts();
@@ -1142,6 +1263,73 @@ function tradingAIResultText(result,mode){
  });
  return lines.join('\n');
 }
+function aiReportFindingMarkup(item,index,variant){
+ const data=typeof item==='string'?{title:item}:(item||{});
+ const title=data.title||data.name||data.heading||'Observation';
+ const detail=data.description||data.explanation||data.observation||data.detail||data.action||data.recommendation||'';
+ const evidence=data.evidence??data.dataPoints??data.examples??null;
+ const confidence=String(data.confidence||'').toLowerCase();
+ const confidenceLabel=confidence?confidence.charAt(0).toUpperCase()+confidence.slice(1):'';
+ const evidenceText=evidence===null?'':(typeof evidence==='string'?evidence:JSON.stringify(evidence));
+ return '<article class="ai-finding ai-finding-'+variant+'">'+
+  '<div class="ai-finding-top"><span class="ai-finding-number">'+String(index+1).padStart(2,'0')+'</span>'+
+  (confidenceLabel?'<span class="ai-confidence ai-confidence-'+(confidence==='high'||confidence==='medium'||confidence==='low'?confidence:'unknown')+'">'+esc(confidenceLabel)+' confidence</span>':'')+'</div>'+
+  '<div class="ai-finding-title">'+esc(title)+'</div>'+
+  (detail?'<div class="ai-finding-detail">'+esc(detail)+'</div>':'')+
+  (evidenceText||confidenceLabel?'<details class="ai-evidence"><summary>Evidence & confidence</summary>'+
+   (evidenceText?'<div class="ai-evidence-text">'+esc(evidenceText)+'</div>':'')+
+   (confidenceLabel?'<div class="ai-evidence-confidence">Confidence: '+esc(confidenceLabel)+'</div>':'')+
+  '</details>':'')+
+ '</article>';
+}
+function aiReportSectionMarkup(title,subtitle,items,variant,icon){
+ if(!Array.isArray(items)||!items.length)return '';
+ return '<section class="ai-findings-group ai-group-'+variant+'"><div class="ai-group-head"><div><div class="ai-group-title"><span>'+icon+'</span>'+esc(title)+'</div><div class="ai-group-subtitle">'+esc(subtitle)+'</div></div><span class="ai-count">'+number(items.length)+'</span></div>'+
+  '<div class="ai-findings-list">'+items.map((item,index)=>aiReportFindingMarkup(item,index,variant)).join('')+'</div></section>';
+}
+function aiMetricMarkup(label,value,note,variant){
+ return '<article class="ai-metric ai-metric-'+variant+'"><div class="ai-metric-label">'+esc(label)+'</div><div class="ai-metric-value">'+value+'</div><div class="ai-metric-note">'+esc(note)+'</div></article>';
+}
+function renderAIReportMarkup(review,stats){
+ const result=tradingAIResult||{};
+ const summary=result.executiveSummary||result.summary||'Your report is ready. Review the findings below and focus on one process change at a time.';
+ const generated=tradingAIResultAt?new Date(tradingAIResultAt).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short'}):'Just generated';
+ const pf=Number.isFinite(stats.profitFactor)?stats.profitFactor.toFixed(2):(stats.profitFactor===Infinity?'∞':'—');
+ const pnlTone=stats.grossPnl>0?'positive':stats.grossPnl<0?'negative':'';
+ const reportSections=[
+  aiReportSectionMarkup('What you are doing well','Strengths supported by your trade history',result.strengths,'strength','✓'),
+  aiReportSectionMarkup('Risks to investigate','Patterns that may be weighing on performance',result.risks||result.watchouts,'risk','!'),
+  aiReportSectionMarkup('Patterns found','Repeated behaviour across instruments, time and sessions',result.patterns,'pattern','⌁'),
+  aiReportSectionMarkup('Your next experiments','Small process tests for the next 5–10 trades',result.nextExperiments||result.improvementPlan,'experiment','→'),
+  aiReportSectionMarkup('What to record better','Journal information that would improve future analysis',result.missingJournalData,'journal','✎')
+ ].filter(Boolean).join('');
+ const caveats=Array.isArray(result.dataCaveats)?result.dataCaveats:[];
+ return '<section class="card ai-report-shell">'+
+  '<div class="ai-report-hero"><div><div class="ai-report-eyebrow">TRADING YOGIS · PERSONAL REVIEW</div><div class="ai-report-title">'+esc(result.title||'Your trading habits, decoded')+'</div><div class="ai-report-summary">'+esc(summary)+'</div><div class="ai-report-generated">Generated '+esc(generated)+' · '+number(review.fills.length)+' executions analysed</div></div><div class="ai-report-stamp">AI<br>REVIEW</div></div>'+
+  '<div class="ai-report-metrics">'+
+   aiMetricMarkup('Closed cycles',number(stats.count),'FIFO matched Zerodha cycles','neutral')+
+   aiMetricMarkup('Realised P&L', '<span class="'+pnlTone+'">'+money(stats.grossPnl)+'</span>','Gross · before charges and taxes',pnlTone||'neutral')+
+   aiMetricMarkup('Win rate',number(stats.winRate)+'%','Winning cycles / closed cycles','neutral')+
+   aiMetricMarkup('Profit factor',pf,'Gross profit ÷ gross loss',stats.profitFactor>=1?'good':'risk')+
+   aiMetricMarkup('Expectancy / cycle','<span class="'+pnlClass(stats.expectancy)+'">'+money(stats.expectancy)+'</span>','Average gross result per cycle',stats.expectancy>=0?'good':'risk')+
+  '</div>'+
+  '<div class="ai-report-footnote">Metrics above are recalculated from the currently loaded Zerodha FIFO cycles. Open or unmatched positions are excluded. Gross P&L is before brokerage, taxes and charges; manual journal entries remain separate.</div>'+
+  '<div class="ai-report-section-grid">'+reportSections+'</div>'+
+  (caveats.length?'<div class="ai-caveats"><div class="ai-caveats-title">Data limitations to remember</div>'+caveats.map(x=>'<div class="ai-caveat-item">• '+esc(typeof x==='string'?x:JSON.stringify(x))+'</div>').join('')+'</div>':'')+
+  '<div class="ai-report-last-line">Keep the report visible as a review aid. Pick one experiment, record it, and compare the next set of trades instead of changing everything at once.</div>'+
+ '</section>';
+}
+function renderAIAnswerMarkup(result){
+ const answer=result.answer||result.response||result.summary||'No answer was returned.';
+ const evidence=result.evidence||result.keyEvidence||[];
+ const caveats=result.caveats||[];
+ const evidenceItems=Array.isArray(evidence)?evidence:[evidence];
+ const caveatItems=Array.isArray(caveats)?caveats:[caveats];
+ return '<section class="card ai-answer-shell"><div class="ai-answer-kicker">YOUR QUESTION · AI REVIEW</div><div class="ai-answer-title">Here is what your history shows</div><div class="ai-answer-main">'+esc(answer)+'</div>'+
+  (evidenceItems.length?'<div class="ai-answer-section-title">Evidence</div><div class="ai-findings-list">'+evidenceItems.map((item,index)=>aiReportFindingMarkup(item,index,'pattern')).join('')+'</div>':'')+
+  (caveatItems.length?'<div class="ai-caveats"><div class="ai-caveats-title">Limitations</div>'+caveatItems.map(x=>'<div class="ai-caveat-item">• '+esc(typeof x==='string'?x:JSON.stringify(x))+'</div>').join('')+'</div>':'')+
+  '</section>';
+}
 function renderCoach(){
  const review=getKiteReviewData(),stats=reviewCycleStats(review.cycles);
  const manualClosed=closed();
@@ -1171,10 +1359,8 @@ function renderCoach(){
   (tradingAIMessage?'<div class="message" style="margin-top:10px">'+esc(tradingAIMessage)+'</div>':'')+
   '</section>'+
   (configured?'<section class="card"><div class="card-title">Ask AI about your trades</div><div class="card-sub" style="margin-top:5px">Example: Which instruments cause my biggest losses? When do I perform best? What patterns appear after a losing trade?</div><textarea id="tradingAIQuestion" rows="3" maxlength="700" class="coach-focus" placeholder="Ask a question about your complete trading history">'+esc(tradingAIQuestion)+'</textarea><div class="ai-actions" style="margin-top:10px"><button class="btn primary" id="askTradingAI" '+(tradingAIBusy?'disabled':'')+'>'+(tradingAIBusy&&tradingAIMode==='ask'?'Checking your history…':'Ask AI about my trades')+'</button><span class="card-sub">700 characters maximum</span></div></section>':'')+
-  (tradingAIResult?'<section class="card"><div class="card-title">'+(tradingAIMode==='ask'?'AI answer':'AI report')+'</div><pre id="tradingAIOutput" class="ai-answer"></pre></section>':'')+
+  (tradingAIResult?(tradingAIMode==='ask'?renderAIAnswerMarkup(tradingAIResult):renderAIReportMarkup(review,stats)):'')+
   '<section class="card"><div class="card-title">Privacy and reliability</div><div class="card-sub" style="line-height:1.8;margin-top:8px">Nothing is sent to Groq until you generate a report or ask a question. The secure server sends trading summaries and selected trade examples, never your Zerodha login, API tokens or account email. Groq says inference data is not retained by default, but reliability or abuse monitoring may temporarily log it for up to 30 days. You can enable Zero Data Retention in Groq Data Controls. AI findings are retrospective observations, not trading signals or guarantees.</div></section>';
- const output=$('tradingAIOutput');
- if(output&&tradingAIResult)output.textContent=tradingAIResultText(tradingAIResult,tradingAIMode);
  if(!tradingAIStatus&&!tradingAIStatusLoading)loadTradingAIStatus();
 }
 async function runTradingAI(action){
@@ -1190,6 +1376,7 @@ async function runTradingAI(action){
  try{
   const result=await tradingAICall(action,{question:tradingAIQuestion});
   tradingAIResult=result.result||null;
+  tradingAIResultAt=result.generatedAt||new Date().toISOString();
   tradingAIQuota={...(result.quota||{}),model:result.model};
   tradingAIDataMeta=result.data||null;
   tradingAIMessage=action==='analyze'?'Your AI trade intelligence report is ready.':'Your answer is ready.';
@@ -1494,7 +1681,7 @@ async function saveTrade(e){
    if(saved.screenshot_path)await db.storage.from('trade-screenshots').remove([saved.screenshot_path]);
  }
  button.disabled=false;button.textContent=wasEditing?'Update trade':'Save trade';
- closeModal();await loadTrades();
+ closeModal();journalPage=1;await loadTrades();
 }
 async function deleteTrade(id){
  if(!confirm('Delete this trade from your journal? This cannot be undone.'))return;
@@ -1522,7 +1709,7 @@ $('pageContent').addEventListener('click',async e=>{
  if(e.target.closest('#generateAIReport')){await runTradingAI('analyze');return;}
  if(e.target.closest('#askTradingAI')){await runTradingAI('ask');return;}
  if(e.target.closest('#checkTradingAI')){tradingAIStatus=null;await loadTradingAIStatus();return;}
- if(e.target.closest('#clearAIResult')){tradingAIResult=null;tradingAIQuota=null;tradingAIDataMeta=null;tradingAIMessage='AI result cleared from this screen.';renderCoach();return;}
+ if(e.target.closest('#clearAIResult')){tradingAIResult=null;tradingAIResultAt=null;tradingAIQuota=null;tradingAIDataMeta=null;tradingAIMessage='AI result cleared from this screen.';renderCoach();return;}
  if(e.target.closest('#runCoachReview')){runCoachReview();return;}
   if(e.target.closest('#copyCoachReport')){await copyCoachReport();return;}
   if(e.target.closest('#downloadCoachReport')){downloadCoachReport();return;}
@@ -1569,7 +1756,7 @@ document.addEventListener('visibilitychange',()=>{
 });
 $('pageContent').addEventListener('input',e=>{
  const id=e.target.id;
- if(id==='filterSearch'){journalFilterState.search=e.target.value;renderJournal();const el=$('filterSearch');el.focus();el.setSelectionRange(el.value.length,el.value.length);return;}
+ if(id==='filterSearch'){journalFilterState.search=e.target.value;journalPage=1;renderJournal();const el=$('filterSearch');el.focus();el.setSelectionRange(el.value.length,el.value.length);return;}
  const liveFilters={
   analyticsSearch:{state:analyticsFilterState,key:'search',render:renderAnalytics,focus:'analyticsSearch'},
   reviewSearch:{state:dailyReviewFilterState,key:'search',render:renderDailyReview,focus:'reviewSearch'},
@@ -1585,17 +1772,19 @@ $('pageContent').addEventListener('change',async e=>{
  if(id==='historicalTradebookFile'){const file=e.target.files?.[0];if(file)await importHistoricalTradebook(file);return;}
  if(id==='dashboardRangeFilter'){dashboardFilterState.range=e.target.value;renderDashboard();return;}
  const jk={filterMarket:'market',filterSide:'side',filterStatus:'status',filterFrom:'from',filterTo:'to'};
- if(jk[id]){journalFilterState[jk[id]]=e.target.value;renderJournal();return;}
+ if(jk[id]){journalFilterState[jk[id]]=e.target.value;journalPage=1;renderJournal();return;}
  const ak={analyticsRange:'range',analyticsMarket:'market',analyticsSide:'side',analyticsOutcome:'outcome'};
  if(ak[id]){analyticsFilterState[ak[id]]=e.target.value;renderAnalytics();return;}
  const rk={reviewRange:'range',reviewExchange:'exchange',reviewProduct:'product',reviewOutcome:'outcome'};
  if(rk[id]){dailyReviewFilterState[rk[id]]=e.target.value;renderDailyReview();return;}
  if(id==='zerodhaExecutionSide'){zerodhaFilterState.executionSide=e.target.value;renderZerodhaUI();return;}
+ if(id==='journalPageSize'){journalPageSize=Math.max(10,Math.min(100,Number(e.target.value)||25));journalPage=1;renderJournal();return;}
 });
 $('pageContent').addEventListener('click',async e=>{
+ const pageButton=e.target.closest('[data-journal-page]');if(pageButton){const target=pageButton.dataset.journalPage;if(target==='prev')journalPage=Math.max(1,journalPage-1);else if(target==='next')journalPage=Math.min(Math.ceil(getFilteredTrades().length/journalPageSize),journalPage+1);else journalPage=Math.max(1,Number(target)||1);renderJournal();return;}
  const sortHeader=e.target.closest('th.sortable-th');if(sortHeader){handleSortableHeaderClick(sortHeader);return;}
  if(e.target.closest('#exportDailyReview')){exportDailyReviewCsv();return;}
- if(e.target.closest('#resetJournalFilters')){Object.assign(journalFilterState,{search:'',market:'all',side:'all',status:'all',from:'',to:''});renderJournal();return;}
+ if(e.target.closest('#resetJournalFilters')){Object.assign(journalFilterState,{search:'',market:'all',side:'all',status:'all',from:'',to:''});journalPage=1;renderJournal();return;}
  if(e.target.closest('#resetAnalyticsFilters')){Object.assign(analyticsFilterState,{range:'all',search:'',market:'all',side:'all',outcome:'all'});renderAnalytics();return;}
  if(e.target.closest('#resetReviewFilters')){Object.assign(dailyReviewFilterState,{range:'all',search:'',exchange:'all',product:'all',outcome:'all'});renderDailyReview();return;}
  const reviewDay=e.target.closest('[data-review-date]');if(reviewDay){selectedReviewDate=reviewDay.dataset.reviewDate;renderDailyReview();return;}
