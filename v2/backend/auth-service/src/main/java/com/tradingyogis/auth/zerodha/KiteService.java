@@ -46,7 +46,6 @@ public class KiteService {
             KiteOAuthStateRepository states,
             KiteSyncSnapshotRepository snapshots,
             KiteTokenCipher cipher,
-            RestClient.Builder restClientBuilder,
             JsonMapper mapper,
             @Value("${app.zerodha.api-key:}") String apiKey,
             @Value("${app.zerodha.api-secret:}") String apiSecret,
@@ -56,7 +55,7 @@ public class KiteService {
         this.states = states;
         this.snapshots = snapshots;
         this.cipher = cipher;
-        this.client = restClientBuilder.build();
+        this.client = RestClient.builder().build();
         this.mapper = mapper;
         this.apiKey = apiKey;
         this.apiSecret = apiSecret;
