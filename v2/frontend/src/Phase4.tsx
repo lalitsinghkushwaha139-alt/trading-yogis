@@ -207,7 +207,13 @@ export function Phase4View({ active, userId, status, snapshot }: Props) {
       const saved = localStorage.getItem("ty-phase4-alert-settings-" + userId);
       if (saved) setSettings({ ...{ dailyProfitTarget: "", dailyLossLimit: "", browserNotifications: false }, ...JSON.parse(saved) });
       const savedEvents = localStorage.getItem("ty-phase4-alert-events-" + userId);
-      if (savedEvents) setEvents(JSON.parse(savedEvents));
+      if (savedEvents) {
+        const parsedEvents = JSON.parse(savedEvents) as AlertEvent[];
+        setEvents(parsedEvents);
+        const dateKey = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
+        if (parsedEvents.some((event) => event.title === "Daily profit target reached")) firedKeys.current.add(dateKey + ":profit");
+        if (parsedEvents.some((event) => event.title === "Daily loss limit reached")) firedKeys.current.add(dateKey + ":loss");
+      }
     } catch {
       // Keep safe defaults if browser storage is unavailable or malformed.
     } finally {
