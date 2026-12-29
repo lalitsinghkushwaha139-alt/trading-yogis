@@ -388,7 +388,7 @@
     <div class="brand"><img class="brand-mark" src="/assets/the-trading-yogis-logo.webp" alt="THE TRADING YOGIS logo"><div><div class="brand-name"><span>THE TRADING</span> <span class="accent">YOGIS</span></div><div class="brand-sub">TRADE • TRACK • IMPROVE</div></div></div>
     <h1>Welcome back.</h1>
     <p>Your personal trading journal. Sign in to review your trades, track performance and build better trading habits.</p>
-    <form id="authForm">
+    <form id="authForm" method="post" action="/">
       <div class="field"><label for="authEmail">EMAIL ADDRESS</label><input id="authEmail" type="email" placeholder="you@example.com" required autocomplete="email"></div>
       <div class="field"><label for="authPassword">PASSWORD</label><input id="authPassword" type="password" placeholder="At least 6 characters" required minlength="6" autocomplete="current-password"></div>
       <div class="auth-actions"><button class="btn primary" id="signInBtn" type="submit">Sign in</button><button class="btn" id="signUpBtn" type="button">Create account</button></div>
@@ -447,6 +447,30 @@
     <img id="screenshotViewerImage" class="screenshot-viewer-image" alt="Saved trade screenshot">
   </div>
 </div>
+<script>
+(function(){
+  function reportBootFailure(message){
+    if(window.__TY_APP_BOOT_READY)return;
+    const node=document.getElementById('authMessage');
+    if(node){
+      node.textContent=message;
+      node.className='message error';
+    }
+  }
+  window.addEventListener('error',function(event){
+    reportBootFailure('The app could not start its scripts: '+(event.message||'unknown script error'));
+  });
+  window.addEventListener('unhandledrejection',function(event){
+    const reason=event.reason;
+    reportBootFailure('The app could not start: '+(reason&&reason.message?reason.message:'a startup request failed'));
+  });
+  window.setTimeout(function(){
+    if(!window.__TY_APP_BOOT_READY){
+      reportBootFailure('The app scripts did not finish loading. Refresh this page; if this message stays, send me a screenshot.');
+    }
+  },12000);
+})();
+</script>
 <script type="module">
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 const SUPABASE_URL = 'https://sxdzdhnborpachjsutxt.supabase.co';
@@ -1948,6 +1972,7 @@ db.auth.onAuthStateChange((event,session)=>{
   }
  },0);
 });
+window.__TY_APP_BOOT_READY=true;
 </script>
 </body>
 </html>
