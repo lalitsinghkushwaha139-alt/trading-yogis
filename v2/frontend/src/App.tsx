@@ -1,17 +1,32 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { parse } from "graphql";
 import { useQuery } from "@apollo/client/react";
 import { useAuth } from "./auth/AuthContext";
 import { getAccessToken } from "./lib/apollo";
 import "./zerodha.css";
+import { Phase4View } from "./Phase4";
 
 const ME_QUERY = parse("query CurrentUser { me { id email role } apiStatus }");
 type MeData = { me: { id: string; email: string; role: string }; apiStatus: string };
 type KiteStatus = { connected: boolean; brokerUserId: string | null; brokerUserName: string | null; tokenExpiresAt: string | null; lastSyncedAt: string | null };
-type KiteInstrument = { tradingsymbol?: string; exchange?: string; transaction_type?: string; quantity?: number; filled_quantity?: number; average_price?: number; last_price?: number; pnl?: number; product?: string; status?: string; order_id?: string; trade_id?: string };
+type KiteInstrument = { tradingsymbol?: string; exchange?: string; transaction_type?: string; quantity?: number; filled_quantity?: number; average_price?: number; last_price?: number; pnl?: number; m2m?: number; price?: number; product?: string; status?: string; order_id?: string; trade_id?: string; exchange_timestamp?: string; fill_timestamp?: string; order_timestamp?: string };
 type KitePayload = { orders?: KiteInstrument[]; trades?: KiteInstrument[]; positions?: { net?: KiteInstrument[]; day?: KiteInstrument[] }; holdings?: KiteInstrument[] };
 type KiteSnapshot = { syncedAt: string; data: KitePayload };
 const apiBase = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/$/, "");
+
+function isIndianMarketSession() {
+  const parts = new Intl.DateTimeFormat("en-IN", {
+    timeZone: "Asia/Kolkata",
+    weekday: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23"
+  }).formatToParts(new Date());
+  const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
+  const weekday = values.weekday;
+  const minuteOfDay = Number(values.hour) * 60 + Number(values.minute);
+  return ["Mon", "Tue", "Wed", "Thu", "Fri"].includes(weekday) && minuteOfDay >= 555 && minuteOfDay <= 930;
+}
 
 async function kiteRequest<T>(path: string, method = "GET"): Promise<T> {
   const token = getAccessToken();
@@ -85,7 +100,7 @@ function InstrumentTable({ title, rows }: { title: string; rows: KiteInstrument[
   );
 }
 
-function ZerodhaPanel() {
+function ZerodhaPanel({ onDataChange }: { onDataChange: (status: KiteStatus | null, snapshot: KiteSnapshot | null) => void }) {
   const [status, setStatus] = useState<KiteStatus | null>(null);
   const [snapshot, setSnapshot] = useState<KiteSnapshot | null>(null);
   const [busy, setBusy] = useState(false);
@@ -95,20 +110,17 @@ function ZerodhaPanel() {
   async function refreshStatus() {
     const current = await kiteRequest<KiteStatus>("/status");
     setStatus(current);
+    let latest: KiteSnapshot | null = null;
     if (current.connected && current.lastSyncedAt) {
-      try { setSnapshot(await kiteRequest<KiteSnapshot>("/latest")); } catch { /* No saved snapshot yet. */ }
+      try { latest = await kiteRequest<KiteSnapshot>("/latest"); } catch { /* No saved snapshot yet. */ }
     }
+    setSnapshot(latest);
+    onDataChange(current, latest);
   }
 
   useEffect(() => {
     let active = true;
-    kiteRequest<KiteStatus>("/status").then(async current => {
-      if (!active) return;
-      setStatus(current);
-      if (current.connected && current.lastSyncedAt) {
-        try { const latest = await kiteRequest<KiteSnapshot>("/latest"); if (active) setSnapshot(latest); } catch { /* Sync has not run yet. */ }
-      }
-    }).catch(err => { if (active) setError(err instanceof Error ? err.message : "Could not check Zerodha status."); });
+    refreshStatus().catch(err => { if (active) setError(err instanceof Error ? err.message : "Could not check Zerodha status."); });
     const params = new URLSearchParams(window.location.search);
     if (params.get("broker") === "zerodha") {
       if (params.get("connected") === "1") setNotice("Zerodha account connected. Sync your latest trading data.");
@@ -123,18 +135,38 @@ function ZerodhaPanel() {
     try { const response = await kiteRequest<{ loginUrl: string }>("/connect", "POST"); window.location.assign(response.loginUrl); }
     catch (err) { setError(err instanceof Error ? err.message : "Could not start Zerodha login."); setBusy(false); }
   }
-  async function sync() {
-    setError(""); setNotice(""); setBusy(true);
-    try { const result = await kiteRequest<KiteSnapshot>("/sync", "POST"); setSnapshot(result); await refreshStatus(); setNotice("Zerodha data synced successfully."); }
-    catch (err) { setError(err instanceof Error ? err.message : "Could not sync Zerodha data."); }
-    finally { setBusy(false); }
+  const syncInFlight = useRef(false);
+  async function sync(silent = false) {
+    if (syncInFlight.current) return;
+    syncInFlight.current = true;
+    if (!silent) { setError(""); setNotice(""); }
+    setBusy(true);
+    try {
+      const result = await kiteRequest<KiteSnapshot>("/sync", "POST");
+      setSnapshot(result);
+      await refreshStatus();
+      if (!silent) setNotice("Zerodha data synced successfully.");
+    } catch (err) {
+      if (!silent) setError(err instanceof Error ? err.message : "Could not sync Zerodha data.");
+    } finally {
+      syncInFlight.current = false;
+      setBusy(false);
+    }
   }
+
+  useEffect(() => {
+    if (!status?.connected) return;
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible" && isIndianMarketSession()) void sync(true);
+    }, 60_000);
+    return () => window.clearInterval(timer);
+  }, [status?.connected]);
   async function disconnect() {
     setError(""); setNotice(""); setBusy(true);
     try {
       await kiteRequest<{ disconnected: boolean }>("", "DELETE");
       setStatus({ connected: false, brokerUserId: null, brokerUserName: null, tokenExpiresAt: null, lastSyncedAt: null });
-      setSnapshot(null); setNotice("Zerodha has been disconnected from this workspace.");
+      setSnapshot(null); onDataChange({ connected: false, brokerUserId: null, brokerUserName: null, tokenExpiresAt: null, lastSyncedAt: null }, null); setNotice("Zerodha has been disconnected from this workspace.");
     } catch (err) { setError(err instanceof Error ? err.message : "Could not disconnect Zerodha."); }
     finally { setBusy(false); }
   }
@@ -173,6 +205,12 @@ function ZerodhaPanel() {
 function Workspace() {
   const { user, signOut } = useAuth();
   const [active, setActive] = useState("Overview");
+  const [kiteStatus, setKiteStatus] = useState<KiteStatus | null>(null);
+  const [kiteSnapshot, setKiteSnapshot] = useState<KiteSnapshot | null>(null);
+  const handleKiteDataChange = useCallback((nextStatus: KiteStatus | null, nextSnapshot: KiteSnapshot | null) => {
+    setKiteStatus(nextStatus);
+    setKiteSnapshot(nextSnapshot);
+  }, []);
   const { data, loading, error } = useQuery<MeData>(ME_QUERY, { skip: !user, fetchPolicy: "network-only" });
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -180,21 +218,20 @@ function Workspace() {
   }, []);
   if (!user) return <AuthScreen />;
   const displayedUser = data?.me || user;
-  const menu = ["Overview", "Trade Journal", "Zerodha", "Analytics", "AI Analyst", "Chart Analyst"];
+  const menu = ["Overview", "Trade Journal", "Zerodha", "Analytics", "AI Analyst", "Alerts"];
   return (
     <main className="workspace">
       <aside className="sidebar"><div className="sidebar-brand"><div className="brand-mark small">TY<span>•</span></div><div><strong>TRADING YOGIS</strong><small>V2 WORKSPACE</small></div></div><div className="nav-caption">WORKSPACE</div>
-        <nav>{menu.map((item, index) => <button key={item} className={active === item ? "nav-item active" : "nav-item"} onClick={() => setActive(item)}><span className="nav-icon">{["◫","▤","⌁","◌","✧","⌗"][index]}</span>{item}{index > 2 && <small>SOON</small>}</button>)}</nav>
+        <nav>{menu.map((item, index) => <button key={item} className={active === item ? "nav-item active" : "nav-item"} onClick={() => setActive(item)}><span className="nav-icon">{["◫","▤","⌁","◌","✧","!"][index]}</span>{item}</button>)}</nav>
         <div className="sidebar-bottom"><div className="account-avatar">{displayedUser.email.slice(0, 1).toUpperCase()}</div><div className="account-text"><strong>{displayedUser.email}</strong><small>{displayedUser.role}</small></div><button className="logout-button" onClick={() => void signOut()} title="Sign out">↗</button></div>
       </aside>
       <section className="main-area">
-        <header className="topbar"><div><span className="eyebrow">TRADING YOGIS / V2</span><h1>{active}</h1></div><div className="topbar-right"><span className="status-chip"><i /> API FOUNDATION</span><button className="outline-button" onClick={() => void signOut()}>Sign out</button></div></header>
+        <header className="topbar"><div><span className="eyebrow">TRADING YOGIS / V2</span><h1>{active}</h1></div><div className="topbar-right"><span className="status-chip"><i /> {kiteStatus?.connected ? "ZERODHA CONNECTED" : "V2 WORKSPACE"}</span><button className="outline-button" onClick={() => void signOut()}>Sign out</button></div></header>
         {loading && <div className="notice">Verifying your session with GraphQL…</div>}{error && <div className="notice notice-error">GraphQL check failed: {error.message}</div>}
-        {active === "Zerodha" ? <ZerodhaPanel /> : <>
-          <section className="welcome-card"><div><span className="eyebrow">PHASE 1 · AUTH + GRAPHQL</span><h2>Your trading workspace starts here.</h2><p>Frontend and backend are connected through GraphQL. Your session is verified by Spring Security using a signed JWT.</p></div><div className="welcome-orbit">TY</div></section>
-          <section className="stat-grid"><article className="stat-card"><span>AUTHENTICATION</span><strong>ACTIVE</strong><small>JWT access token</small></article><article className="stat-card"><span>GRAPHQL API</span><strong>{data?.apiStatus || "CHECKING"}</strong><small>Authenticated /graphql</small></article><article className="stat-card"><span>ACCOUNT ROLE</span><strong>{displayedUser.role}</strong><small>{displayedUser.email}</small></article></section>
-          <section className="coming-card"><div className="coming-icon">✧</div><div><h3>{active === "Overview" ? "Foundation is ready for the next services." : active + " service is planned next."}</h3><p>Phase 1 establishes the secure React + GraphQL + Spring Boot base. Trading data and AI modules will be migrated in later phases.</p></div><span className="coming-label">PHASED BUILD</span></section>
-        </>}
+        <div className={active === "Zerodha" ? "" : "phase4-hidden"}>
+          <ZerodhaPanel onDataChange={handleKiteDataChange} />
+        </div>
+        <Phase4View active={active} userId={user.id} status={kiteStatus} snapshot={kiteSnapshot} />
       </section>
     </main>
   );
