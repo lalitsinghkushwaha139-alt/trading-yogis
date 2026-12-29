@@ -197,6 +197,7 @@ function InstrumentTable({ title, rows }: { title: string; rows: KiteInstrument[
 export function Phase4View({ active, userId, status, snapshot }: Props) {
   const [settings, setSettings] = useState<AlertSettings>({ dailyProfitTarget: "", dailyLossLimit: "", browserNotifications: false });
   const [events, setEvents] = useState<AlertEvent[]>([]);
+  const [storageLoaded, setStorageLoaded] = useState(false);
   const firedKeys = useRef<Set<string>>(new Set());
   const previousTradeIds = useRef<Set<string> | null>(null);
   const lastEventId = useRef(0);
@@ -209,16 +210,20 @@ export function Phase4View({ active, userId, status, snapshot }: Props) {
       if (savedEvents) setEvents(JSON.parse(savedEvents));
     } catch {
       // Keep safe defaults if browser storage is unavailable or malformed.
+    } finally {
+      setStorageLoaded(true);
     }
   }, [userId]);
 
   useEffect(() => {
+    if (!storageLoaded) return;
     try { localStorage.setItem("ty-phase4-alert-settings-" + userId, JSON.stringify(settings)); } catch { /* Storage can be disabled. */ }
-  }, [settings, userId]);
+  }, [settings, userId, storageLoaded]);
 
   useEffect(() => {
+    if (!storageLoaded) return;
     try { localStorage.setItem("ty-phase4-alert-events-" + userId, JSON.stringify(events.slice(0, 30))); } catch { /* Storage can be disabled. */ }
-  }, [events, userId]);
+  }, [events, userId, storageLoaded]);
 
   const trades = snapshot?.data.trades || [];
   const orders = snapshot?.data.orders || [];
