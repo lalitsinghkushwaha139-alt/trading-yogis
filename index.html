@@ -351,6 +351,30 @@
 :root[data-theme="light"] .ai-answer-main{background:#fff}
 :root[data-theme="light"] .page-btn:hover:not(:disabled),:root[data-theme="light"] .page-btn.active{background:#f9e3ee;color:#bd1e68}
 
+
+/* Calendar: clearly distinguish broker executions from manual journal entries */
+.calendar-summary-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0 12px}
+.calendar-summary-item{display:grid;gap:5px;min-width:0;padding:12px;border:1px solid var(--line);border-radius:11px;background:var(--panel2)}
+.calendar-summary-label{display:flex;align-items:center;gap:7px;font-size:9px;font-weight:800;letter-spacing:.6px;color:var(--muted)}
+.calendar-summary-item>strong{font:800 17px Manrope;overflow:hidden;text-overflow:ellipsis}
+.calendar-summary-meta{font-size:9px;color:var(--muted)}
+.calendar-summary-dot{display:inline-block;width:7px;height:7px;flex:0 0 7px;border-radius:50%;background:var(--pink)}
+.calendar-summary-dot.manual{background:#9a83cc}
+.calendar-legend{display:flex;gap:14px;flex-wrap:wrap;margin:0 0 10px;font-size:9px;color:var(--muted)}
+.calendar-legend span{display:flex;align-items:center;gap:5px}
+.calendar-source-line{display:grid;grid-template-columns:13px minmax(0,1fr);column-gap:4px;row-gap:1px;align-items:baseline;min-width:0}
+.calendar-source-label{grid-row:1/3;grid-column:1;font-size:9px;font-weight:900;color:var(--pink-soft)}
+.calendar-source-label.manual{color:#ad98df}
+.calendar-source-value{grid-column:2;font-size:10px;font-weight:800;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.calendar-source-count{grid-column:2;font-size:8px;color:var(--muted);line-height:1.2}
+.calendar-day.has-activity{gap:5px}
+.calendar-day.mixed{background:linear-gradient(135deg,#10271d 0 48%,#2c1019 52% 100%);border-color:#80506a}
+.calendar-day .calendar-day-empty{font-size:10px;color:var(--muted)}
+.calendar-data-note{font-size:9px;line-height:1.6;color:var(--muted);margin-top:11px}
+@media(max-width:700px){.calendar-summary-grid{gap:7px}.calendar-summary-item{padding:9px}.calendar-summary-item>strong{font-size:14px}.calendar-source-value{font-size:8px}.calendar-source-count{font-size:7px}.calendar-day{min-height:73px}.calendar-legend{font-size:8px}}
+:root[data-theme="light"] .calendar-summary-item{background:#fff}
+:root[data-theme="light"] .calendar-day.mixed{background:linear-gradient(135deg,#e9f8ee 0 48%,#fff0f2 52% 100%);border-color:#d4b4c2}
+
 </style>
 </head>
 <body>
@@ -599,27 +623,50 @@ function weeklyBars(items=closed()){
 function calendarMarkup(items=trades){
  const year=calendarMonth.getFullYear(),month=calendarMonth.getMonth();
  const monthStart=new Date(year,month,1),daysInMonth=new Date(year,month+1,0).getDate();
- const offset=monthStart.getDay();
+ const offset=monthStart.getDay(),monthKey=year+'-'+String(month+1).padStart(2,'0');
  const byDate={};
- items.forEach(t=>{
-   if(!t.trade_date)return;
-   if(!byDate[t.trade_date])byDate[t.trade_date]={pnl:0,count:0,closed:0};
-   byDate[t.trade_date].count++;
-   const p=pnl(t);
-   if(p!==null){byDate[t.trade_date].pnl+=p;byDate[t.trade_date].closed++;}
+ const scopedManual=items.filter(t=>t.trade_date&&isInsidePeriod(t.trade_date,dashboardFilterState.range));
+ scopedManual.forEach(t=>{
+  if(!byDate[t.trade_date])byDate[t.trade_date]={zerodha:{grossPnl:0,cycles:0},manual:{netPnl:0,records:0,closed:0,open:0}};
+  const item=byDate[t.trade_date],p=pnl(t);
+  item.manual.records++;
+  if(p===null)item.manual.open++;
+  else{item.manual.netPnl+=p;item.manual.closed++;}
  });
- const monthKey=year+'-'+String(month+1).padStart(2,'0');
- const monthTrades=items.filter(t=>t.trade_date&&t.trade_date.slice(0,7)===monthKey);
- const monthPnl=monthTrades.reduce((s,t)=>s+(pnl(t)??0),0);
+ const brokerReview=getKiteReviewData();
+ const scopedCycles=brokerReview.cycles.filter(c=>c.closeDate&&isInsidePeriod(c.closeDate,dashboardFilterState.range));
+ scopedCycles.forEach(c=>{
+  if(!byDate[c.closeDate])byDate[c.closeDate]={zerodha:{grossPnl:0,cycles:0},manual:{netPnl:0,records:0,closed:0,open:0}};
+  byDate[c.closeDate].zerodha.grossPnl+=Number(c.grossPnl||0);
+  byDate[c.closeDate].zerodha.cycles++;
+ });
+ const monthManual=scopedManual.filter(t=>t.trade_date.slice(0,7)===monthKey);
+ const monthManualClosed=monthManual.filter(t=>pnl(t)!==null);
+ const monthManualNet=monthManualClosed.reduce((sum,t)=>sum+pnl(t),0);
+ const monthCycles=scopedCycles.filter(c=>c.closeDate.slice(0,7)===monthKey);
+ const monthZerodhaGross=monthCycles.reduce((sum,c)=>sum+Number(c.grossPnl||0),0);
  const cells=[];
  for(let i=0;i<offset;i++)cells.push('<div class="calendar-day blank"></div>');
  for(let day=1;day<=daysInMonth;day++){
-   const key=monthKey+'-'+String(day).padStart(2,'0');
-   const item=byDate[key],isToday=key===new Date().toISOString().slice(0,10);
-   const val=item?.pnl||0,cls=item?.closed?(val>0?'profit':val<0?'loss':''):'';
-   cells.push('<div class="calendar-day '+cls+(isToday?' today':'')+'" title="'+(item?item.count+' trade(s)':'No trades')+'"><span class="day-number">'+day+'</span><span class="day-pnl '+(item?.closed?pnlClass(val):'')+'">'+(item?.closed?money(val):'—')+'</span><span class="day-count">'+(item?.count?item.count+' trade'+(item.count>1?'s':''):'')+'</span></div>');
+  const key=monthKey+'-'+String(day).padStart(2,'0'),item=byDate[key],isToday=key===localDateKey();
+  const z=item?.zerodha,m=item?.manual;
+  const hasZ=!!z?.cycles,hasM=!!m?.records;
+  const activityClass=hasZ&&hasM?'mixed':hasZ?(z.grossPnl>0?'profit':z.grossPnl<0?'loss':''):(hasM&&m.closed?(m.netPnl>0?'profit':m.netPnl<0?'loss':''):'');
+  const titleParts=[];
+  if(hasZ)titleParts.push('Zerodha: '+z.cycles+' closed FIFO cycles, gross '+money(z.grossPnl));
+  if(hasM)titleParts.push('Manual journal: '+m.records+' records, '+m.closed+' closed, net '+money(m.netPnl));
+  const sourceLines=(hasZ?'<div class="calendar-source-line"><span class="calendar-source-label">Z</span><span class="calendar-source-value '+pnlClass(z.grossPnl)+'">'+money(z.grossPnl)+'</span><span class="calendar-source-count">'+number(z.cycles)+' cycles</span></div>':'')+
+   (hasM?'<div class="calendar-source-line"><span class="calendar-source-label manual">M</span><span class="calendar-source-value '+(m.closed?pnlClass(m.netPnl):'')+'">'+(m.closed?money(m.netPnl):'—')+'</span><span class="calendar-source-count">'+number(m.records)+' records</span></div>':'');
+  cells.push('<div class="calendar-day '+activityClass+(isToday?' today':'')+(hasZ||hasM?' has-activity':'')+'" title="'+esc(titleParts.join(' · ')||'No trades recorded')+'"><span class="day-number">'+day+'</span>'+(sourceLines||'<span class="calendar-day-empty">—</span>')+'</div>');
  }
- return '<section class="card"><div class="calendar-head"><div><div class="card-title">Monthly trading calendar</div><div class="card-sub">Daily realised P&L and trade activity</div></div><div class="journal-toolbar-actions"><button class="btn small" data-calendar-shift="-1" aria-label="Previous month">‹</button><strong class="calendar-month">'+monthStart.toLocaleDateString('en-IN',{month:'long',year:'numeric'})+'</strong><button class="btn small" data-calendar-shift="1" aria-label="Next month">›</button></div></div><div class="calendar-summary">Monthly realised P&L: <strong class="'+pnlClass(monthPnl)+'">'+money(monthPnl)+'</strong> · '+monthTrades.length+' trades</div><div class="calendar-grid">'+['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(d=>'<div class="calendar-weekday">'+d+'</div>').join('')+cells.join('')+'</div></section>';
+ const summary='<div class="calendar-summary-grid">'+
+  '<div class="calendar-summary-item"><span class="calendar-summary-label"><span class="calendar-summary-dot zerodha"></span>ZERODHA · GROSS P&L</span><strong class="'+pnlClass(monthZerodhaGross)+'">'+money(monthZerodhaGross)+'</strong><span class="calendar-summary-meta">'+number(monthCycles.length)+' FIFO closed cycles</span></div>'+
+  '<div class="calendar-summary-item"><span class="calendar-summary-label"><span class="calendar-summary-dot manual"></span>MANUAL JOURNAL · NET P&L</span><strong class="'+pnlClass(monthManualNet)+'">'+money(monthManualNet)+'</strong><span class="calendar-summary-meta">'+number(monthManualClosed.length)+' closed / '+number(monthManual.length)+' total records</span></div>'+
+ '</div>';
+ return '<section class="card"><div class="calendar-head"><div><div class="card-title">Monthly trading calendar</div><div class="card-sub">Zerodha FIFO history and manual journal shown separately</div></div><div class="journal-toolbar-actions"><button class="btn small" data-calendar-shift="-1" aria-label="Previous month">‹</button><strong class="calendar-month">'+monthStart.toLocaleDateString('en-IN',{month:'long',year:'numeric'})+'</strong><button class="btn small" data-calendar-shift="1" aria-label="Next month">›</button></div></div>'+summary+
+ '<div class="calendar-legend"><span><b class="calendar-summary-dot zerodha"></b>Z = Zerodha gross realised P&L</span><span><b class="calendar-summary-dot manual"></b>M = Manual journal net P&L</span></div>'+
+ '<div class="calendar-grid">'+['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(d=>'<div class="calendar-weekday">'+d+'</div>').join('')+cells.join('')+'</div>'+
+ '<div class="calendar-data-note">Zerodha values use matched closed FIFO cycles before charges and taxes. Manual journal values are after recorded charges. The two sources are never added together.</div></section>';
 }
 function renderDashboard(){
  const scoped=trades.filter(t=>isInsidePeriod(t.trade_date,dashboardFilterState.range));
@@ -634,7 +681,7 @@ function renderDashboard(){
   '<div class="broker-stat"><div class="broker-stat-label">Open positions</div><div class="broker-stat-value">'+number(brokerOpenPositions)+'</div></div>'+
   '<div class="broker-stat"><div class="broker-stat-label">Holdings</div><div class="broker-stat-value">'+number(snapHoldings.length)+'</div></div>'+
   '<div class="broker-stat"><div class="broker-stat-label">Today executions</div><div class="broker-stat-value">'+number(brokerExecutions)+'</div></div></div><div class="broker-notice" style="margin-top:12px">Zerodha day P&L is separate from manual journal P&L to avoid counting the same trades twice. <button class="btn small" data-goto="zerodha">Open Zerodha account →</button></div></section>':'<section class="card"><div class="card-title">Connect Zerodha to show your broker snapshot</div><div class="card-sub" style="margin-top:7px">Your holdings, positions and day P&L will appear here after the first successful sync.</div><button class="btn small primary" data-goto="zerodha" style="margin-top:12px">Open Zerodha connection →</button></section>';
- const filters='<section class="card filter-panel"><div class="review-toolbar"><div><div class="card-title">Dashboard filters</div><div class="card-sub">Apply a date range to journal totals, recent trades and calendar.</div></div><div><label class="mini-label" for="dashboardRangeFilter">DATE RANGE</label><select id="dashboardRangeFilter" class="filter-control dashboard-filter-select">'+periodOptionsHtml(dashboardFilterState.range)+'</select></div></div><div class="filter-result-note">'+number(cs.length)+' closed trades · '+number(scoped.length)+' journal records in this range</div></section>';
+ const filters='<section class="card filter-panel"><div class="review-toolbar"><div><div class="card-title">Dashboard filters</div><div class="card-sub">Apply a date range to manual journal metrics and both sources in the calendar.</div></div><div><label class="mini-label" for="dashboardRangeFilter">DATE RANGE</label><select id="dashboardRangeFilter" class="filter-control dashboard-filter-select">'+periodOptionsHtml(dashboardFilterState.range)+'</select></div></div><div class="filter-result-note">'+number(cs.length)+' closed trades · '+number(scoped.length)+' journal records in this range</div></section>';
  $('pageContent').innerHTML=filters+'<section class="stats">'+
  stat('NET PROFIT / LOSS',money(total),cs.length+' closed trades','↗',pnlClass(total))+
  stat('WIN RATE',number(winRate)+'%',wins.length+' wins · '+losses.length+' losses','◎')+
