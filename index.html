@@ -1935,13 +1935,15 @@ db.auth.getSession().then(({data,error})=>{
  if(error){setMessage($('authMessage'),'Could not restore your saved session: '+error.message,true);return;}
  if(data.session?.user&&!currentUser)showApp(data.session.user);
 }).catch(error=>setMessage($('authMessage'),'Could not check your sign-in session: '+(error?.message||'Please refresh the page.'),true));
-db.auth.onAuthStateChange((_event,session)=>{
+db.auth.onAuthStateChange((event,session)=>{
  // Supabase holds an internal auth lock while this callback runs.
  // Defer dashboard startup so its Supabase queries run after the lock is released.
  window.setTimeout(()=>{
   if(session?.user){
    if(currentUser?.id!==session.user.id)showApp(session.user);
-  }else if(!session){
+  }else if(event==='SIGNED_OUT'){
+   // INITIAL_SESSION may legitimately have no session during page startup.
+   // Only a real sign-out event should switch the workspace back to login.
    showAuth();
   }
  },0);
