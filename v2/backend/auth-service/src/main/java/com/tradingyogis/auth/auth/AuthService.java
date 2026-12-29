@@ -40,7 +40,7 @@ public class AuthService {
             RefreshTokenRepository refreshTokenRepository,
             PasswordEncoder passwordEncoder,
             JwtTokenService jwtTokenService,
-            @Value("\${app.security.refresh-token-days:14}") long refreshTokenDays) {
+            @Value("${app.security.refresh-token-days:14}") long refreshTokenDays) {
         this.userRepository = userRepository;
         this.refreshTokenRepository = refreshTokenRepository;
         this.passwordEncoder = passwordEncoder;
