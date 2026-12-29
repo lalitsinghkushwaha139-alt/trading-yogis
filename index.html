@@ -1521,40 +1521,33 @@ function renderAIReportMarkup(review,stats){
  '</section>';
 }
 function aiInlineMarkup(value){
- return esc(String(value??''))
-  .replace(/\\*\\*(.+?)\\*\\*/g,'<strong>$1</strong>')
-  .replace(/`([^`]+)`/g,'<code>$1</code>');
+ return esc(String(value??'')).replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>');
 }
 function renderLegacyAIAnswer(answerText){
- const normalized=String(answerText||'').replace(/\\r/g,'').replace(/[ \\t]+/g,' ')
-  .replace(/\\s+(?=\\d+\\)\\s+\\*\\*)/g,'\\n')
-  .replace(/\\s+(?=\\*\\*(?:Uncertainty|Practical review steps)\\*\\*\\s*:)/gi,'\\n');
- const practicalMatch=normalized.match(/\\*\\*Practical review steps\\*\\*\\s*:\\s*([\\s\\S]*)$/i);
+ const normalized=String(answerText||'').replace(/\r/g,'').replace(/[ \t]+/g,' ')
+  .replace(/\s+(?=\d+\)\s+\*\*)/g,'\n')
+  .replace(/\s+(?=\*\*(?:Uncertainty|Practical review steps)\*\*\s*:)/gi,'\n');
+ const practicalMatch=normalized.match(/\*\*Practical review steps\*\*\s*:\s*([\s\S]*)$/i);
  const stepsText=practicalMatch?.[1]||'';
  const beforeSteps=practicalMatch?normalized.slice(0,practicalMatch.index):normalized;
- const uncertaintyMatch=beforeSteps.match(/\\*\\*Uncertainty\\*\\*\\s*:\\s*([\\s\\S]*)$/i);
+ const uncertaintyMatch=beforeSteps.match(/\*\*Uncertainty\*\*\s*:\s*([\s\S]*)$/i);
  const uncertainty=uncertaintyMatch?.[1]?.trim()||'';
  const core=uncertaintyMatch?beforeSteps.slice(0,uncertaintyMatch.index):beforeSteps;
- const firstSection=core.search(/\\d+\\)\\s+\\*\\*/);
+ const firstSection=core.search(/\d+\)\s+\*\*/);
  const intro=(firstSection>=0?core.slice(0,firstSection):core).trim();
  const sectionText=firstSection>=0?core.slice(firstSection):'';
  const sections=[];
- const sectionRegex=/(?:^|\\n)\\s*(\\d+)\\)\\s+\\*\\*([^*]+)\\*\\*\\s*:\\s*([\\s\\S]*?)(?=(?:\\n\\s*\\d+\\)\\s+\\*\\*)|$)/g;
+ const sectionRegex=/(?:^|\n)\s*(\d+)\)\s+\*\*([^*]+)\*\*\s*:\s*([\s\S]*?)(?=(?:\n\s*\d+\)\s+\*\*)|$)/g;
  let match;
  while((match=sectionRegex.exec(sectionText))!==null){
   sections.push({title:match[2].trim(),description:match[3].trim()});
  }
  const steps=stepsText
-  .split(/\\s+(?=\\d+\\.\\s+)/)
-  .map(item=>item.replace(/^\\s*\\d+\\.\\s*/, '').trim())
+  .split(/\s+(?=\d+\.\s+)/)
+  .map(item=>item.replace(/^\s*\d+\.\s*/, '').trim())
   .filter(Boolean);
- const paragraphs=intro.split(/\\n\\s*\\n/).map(x=>x.trim()).filter(Boolean);
- return {
-  intro:paragraphs.length?paragraphs:[intro].filter(Boolean),
-  sections,
-  uncertainty,
-  steps
- };
+ const paragraphs=intro.split(/\n\s*\n/).map(x=>x.trim()).filter(Boolean);
+ return {intro:paragraphs.length?paragraphs:[intro].filter(Boolean),sections,uncertainty,steps};
 }
 function renderAIAnswerMarkup(result){
  const rawAnswer=typeof result.answer==='string'?result.answer:
