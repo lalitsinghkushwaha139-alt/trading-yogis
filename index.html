@@ -319,7 +319,22 @@
 .ai-caveat-item{font-size:10px;line-height:1.7;color:var(--muted);margin-top:4px}
 .ai-report-last-line{font-size:11px;line-height:1.7;color:var(--pink-soft);padding:14px 2px 0}
 .ai-answer-shell{border-color:#69304e}
-.ai-answer-main{font-size:14px;line-height:1.85;padding:17px;margin-top:13px;border:1px solid var(--line);border-radius:13px;background:var(--panel2);white-space:pre-wrap}
+.ai-answer-main{font-size:14px;line-height:1.85;padding:17px;margin-top:13px;border:1px solid var(--line);border-radius:13px;background:var(--panel2)}
+.ai-answer-main p{margin:0 0 10px}.ai-answer-main p:last-child{margin-bottom:0}
+.ai-answer-main strong,.ai-answer-finding .ai-finding-title{color:var(--text)}
+.ai-answer-top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.ai-answer-question{display:grid;gap:5px;margin-top:13px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);font-size:12px;line-height:1.6}
+.ai-answer-question span{font-size:9px;font-weight:900;letter-spacing:1px;color:var(--pink)}
+.ai-answer-findings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px}
+.ai-answer-findings .ai-finding{margin:0;min-width:0}
+.ai-answer-uncertainty{margin-top:14px;padding:12px 14px;border:1px solid var(--line);border-left:3px solid var(--pink);border-radius:11px;background:var(--panel2)}
+.ai-answer-uncertainty .ai-answer-section-title{margin:0 0 6px}
+.ai-answer-uncertainty p{font-size:12px;line-height:1.75;color:var(--muted);margin:0}
+.ai-answer-steps{margin-top:14px;padding:13px 15px;border:1px solid var(--line);border-radius:11px}
+.ai-answer-steps .ai-answer-section-title{margin:0 0 8px}
+.ai-answer-steps ol{margin:0;padding-left:20px;display:grid;gap:8px}
+.ai-answer-steps li{font-size:12px;line-height:1.7;padding-left:3px}
+@media(max-width:700px){.ai-answer-findings{grid-template-columns:1fr}.ai-answer-top{align-items:flex-start}.ai-answer-main{padding:13px;font-size:13px}}
 .ai-answer-section-title{font:800 12px Manrope;margin:16px 0 10px}
 .journal-pagination{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding-top:14px;margin-top:12px;border-top:1px solid var(--line)}
 .pagination-summary{font-size:11px;color:var(--muted)}
@@ -1505,14 +1520,67 @@ function renderAIReportMarkup(review,stats){
   '<div class="ai-report-last-line">Keep the report visible as a review aid. Pick one experiment, record it, and compare the next set of trades instead of changing everything at once.</div>'+
  '</section>';
 }
+function aiInlineMarkup(value){
+ return esc(String(value??''))
+  .replace(/\\*\\*(.+?)\\*\\*/g,'<strong>$1</strong>')
+  .replace(/`([^`]+)`/g,'<code>$1</code>');
+}
+function renderLegacyAIAnswer(answerText){
+ const normalized=String(answerText||'').replace(/\\r/g,'').replace(/[ \\t]+/g,' ')
+  .replace(/\\s+(?=\\d+\\)\\s+\\*\\*)/g,'\\n')
+  .replace(/\\s+(?=\\*\\*(?:Uncertainty|Practical review steps)\\*\\*\\s*:)/gi,'\\n');
+ const practicalMatch=normalized.match(/\\*\\*Practical review steps\\*\\*\\s*:\\s*([\\s\\S]*)$/i);
+ const stepsText=practicalMatch?.[1]||'';
+ const beforeSteps=practicalMatch?normalized.slice(0,practicalMatch.index):normalized;
+ const uncertaintyMatch=beforeSteps.match(/\\*\\*Uncertainty\\*\\*\\s*:\\s*([\\s\\S]*)$/i);
+ const uncertainty=uncertaintyMatch?.[1]?.trim()||'';
+ const core=uncertaintyMatch?beforeSteps.slice(0,uncertaintyMatch.index):beforeSteps;
+ const firstSection=core.search(/\\d+\\)\\s+\\*\\*/);
+ const intro=(firstSection>=0?core.slice(0,firstSection):core).trim();
+ const sectionText=firstSection>=0?core.slice(firstSection):'';
+ const sections=[];
+ const sectionRegex=/(?:^|\\n)\\s*(\\d+)\\)\\s+\\*\\*([^*]+)\\*\\*\\s*:\\s*([\\s\\S]*?)(?=(?:\\n\\s*\\d+\\)\\s+\\*\\*)|$)/g;
+ let match;
+ while((match=sectionRegex.exec(sectionText))!==null){
+  sections.push({title:match[2].trim(),description:match[3].trim()});
+ }
+ const steps=stepsText
+  .split(/\\s+(?=\\d+\\.\\s+)/)
+  .map(item=>item.replace(/^\\s*\\d+\\.\\s*/, '').trim())
+  .filter(Boolean);
+ const paragraphs=intro.split(/\\n\\s*\\n/).map(x=>x.trim()).filter(Boolean);
+ return {
+  intro:paragraphs.length?paragraphs:[intro].filter(Boolean),
+  sections,
+  uncertainty,
+  steps
+ };
+}
 function renderAIAnswerMarkup(result){
- const answer=result.answer||result.response||result.summary||'No answer was returned.';
+ const rawAnswer=typeof result.answer==='string'?result.answer:
+  typeof result.response==='string'?result.response:
+  typeof result.summary==='string'?result.summary:'No answer was returned.';
+ const legacy=renderLegacyAIAnswer(rawAnswer);
+ const keyFindings=Array.isArray(result.keyFindings)?result.keyFindings:
+  Array.isArray(result.findings)?result.findings:[];
  const evidence=result.evidence||result.keyEvidence||[];
+ const evidenceItems=keyFindings.length?keyFindings:(Array.isArray(evidence)?evidence:[evidence]).filter(Boolean);
  const caveats=result.caveats||[];
- const evidenceItems=Array.isArray(evidence)?evidence:[evidence];
- const caveatItems=Array.isArray(caveats)?caveats:[caveats];
- return '<section class="card ai-answer-shell"><div class="ai-answer-kicker">YOUR QUESTION · AI REVIEW</div><div class="ai-answer-title">Here is what your history shows</div><div class="ai-answer-main">'+esc(answer)+'</div>'+
-  (evidenceItems.length?'<div class="ai-answer-section-title">Evidence</div><div class="ai-findings-list">'+evidenceItems.map((item,index)=>aiReportFindingMarkup(item,index,'pattern')).join('')+'</div>':'')+
+ const caveatItems=Array.isArray(caveats)?caveats:[caveats].filter(Boolean);
+ const uncertainty=typeof result.uncertainty==='string'?result.uncertainty:legacy.uncertainty;
+ const practicalSteps=Array.isArray(result.practicalSteps)?result.practicalSteps:
+  Array.isArray(result.reviewSteps)?result.reviewSteps:legacy.steps;
+ const intro=legacy.intro.map(p=>'<p>'+aiInlineMarkup(p)+'</p>').join('');
+ const legacyFindings=legacy.sections.map((item,index)=>aiReportFindingMarkup(item,index,'pattern')).join('');
+ const findingMarkup=evidenceItems.map((item,index)=>aiReportFindingMarkup(item,index,'pattern')).join('');
+ const question=tradingAIQuestion?'<div class="ai-answer-question"><span>YOUR QUESTION</span>'+esc(tradingAIQuestion)+'</div>':'';
+ return '<section class="card ai-answer-shell">'+
+  '<div class="ai-answer-top"><div><div class="ai-answer-kicker">YOUR QUESTION · AI REVIEW</div><div class="ai-answer-title">Here is what your history shows</div></div><span class="pill">HISTORY-BASED</span></div>'+
+  question+
+  (intro?'<div class="ai-answer-main">'+intro+'</div>':'')+
+  ((findingMarkup||legacyFindings)?'<div class="ai-answer-section-title">Repeated patterns</div><div class="ai-findings-list ai-answer-findings">'+(findingMarkup||legacyFindings)+'</div>':'')+
+  (uncertainty?'<div class="ai-answer-uncertainty"><div class="ai-answer-section-title">What the data cannot confirm</div><p>'+aiInlineMarkup(uncertainty)+'</p></div>':'')+
+  (practicalSteps.length?'<section class="ai-answer-steps"><div class="ai-answer-section-title">Practical review steps</div><ol>'+practicalSteps.slice(0,3).map(step=>'<li>'+aiInlineMarkup(typeof step==='string'?step:(step.description||step.action||JSON.stringify(step)))+'</li>').join('')+'</ol></section>':'')+
   (caveatItems.length?'<div class="ai-caveats"><div class="ai-caveats-title">Limitations</div>'+caveatItems.map(x=>'<div class="ai-caveat-item">• '+esc(typeof x==='string'?x:JSON.stringify(x))+'</div>').join('')+'</div>':'')+
   '</section>';
 }
