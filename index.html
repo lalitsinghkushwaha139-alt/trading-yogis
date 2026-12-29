@@ -1156,7 +1156,7 @@ function reviewCycleStats(items){
  const average=a=>a.length?a.reduce((s,x)=>s+x,0)/a.length:0;
  const biggestWin=wins.length?wins.reduce((a,b)=>a.grossPnl>b.grossPnl?a:b):null;
  const biggestLoss=losses.length?losses.reduce((a,b)=>a.grossPnl<b.grossPnl?a:b):null;
- return {count:items.length,wins:wins.length,losses:losses.length,winRate:items.length?wins.length/items.length*100:0,grossPnl:grossProfit-grossLoss,grossProfit,grossLoss,profitFactor:grossLoss?grossProfit/grossLoss:(grossProfit?Infinity:0),avgWin:average(wins.map(c=>c.grossPnl)),avgLoss:average(losses.map(c=>Math.abs(c.grossPnl))),expectancy:items.length?(grossProfit-grossLoss)/items.length:0,avgHold:average(holds),avgWinHold:average(wins.filter(c=>Number.isFinite(c.durationMins)).map(c=>c.durationMins)),avgLossHold:average(losses.filter(c=>Number.isFinite(c.durationMins)).map(c=>c.durationMins)),maxLossStreak,biggestWin,biggestLoss});
+ return {count:items.length,wins:wins.length,losses:losses.length,winRate:items.length?wins.length/items.length*100:0,grossPnl:grossProfit-grossLoss,grossProfit,grossLoss,profitFactor:grossLoss?grossProfit/grossLoss:(grossProfit?Infinity:0),avgWin:average(wins.map(c=>c.grossPnl)),avgLoss:average(losses.map(c=>Math.abs(c.grossPnl))),expectancy:items.length?(grossProfit-grossLoss)/items.length:0,avgHold:average(holds),avgWinHold:average(wins.filter(c=>Number.isFinite(c.durationMins)).map(c=>c.durationMins)),avgLossHold:average(losses.filter(c=>Number.isFinite(c.durationMins)).map(c=>c.durationMins)),maxLossStreak,biggestWin,biggestLoss};
 }
 function reviewDuration(value){
  if(!Number.isFinite(value))return '—';
