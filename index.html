@@ -1944,8 +1944,16 @@ db.auth.getSession().then(({data,error})=>{
  if(data.session?.user)showApp(data.session.user);
 }).catch(error=>setMessage($('authMessage'),'Could not check your sign-in session: '+(error?.message||'Please refresh the page.'),true));
 db.auth.onAuthStateChange((event,session)=>{
- if(session?.user)showApp(session.user);
- else if(event==='SIGNED_OUT')showAuth();
+ // Supabase holds an internal auth lock while this callback runs.
+ // Defer all UI startup work: showApp immediately starts Supabase queries.
+ if(event==='SIGNED_OUT'){
+  window.setTimeout(()=>showAuth(),0);
+  return;
+ }
+ if(session?.user){
+  const authenticatedUser=session.user;
+  window.setTimeout(()=>showApp(authenticatedUser),0);
+ }
 });
 </script>
 </body>
