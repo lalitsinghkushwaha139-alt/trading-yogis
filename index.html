@@ -418,6 +418,7 @@
     <div><div class="nav-label">WORKSPACE</div><nav class="nav">
       <button class="active" data-page="dashboard"><span class="nav-icon">◫</span>Dashboard</button>
       <button data-page="charts"><span class="nav-icon">⌁</span>Live charts</button>
+      <button data-page="scanner"><span class="nav-icon">⌖</span>Setup scanner</button>
       <button data-page="zerodha"><span class="nav-icon">↗</span>Zerodha</button>
       <button data-page="coach"><span class="nav-icon">✧</span>AI Analyst</button>
       <button data-page="journal"><span class="nav-icon">▤</span>Trade journal</button>
@@ -1888,12 +1889,37 @@ function renderDailyReview(){
   '<section class="card"><div class="card-title">Daily history · '+number(days.length)+' active days in this selection</div><div class="card-sub" style="margin-top:5px">Select a row to open that day in the review above.</div><div class="review-table-wrap" style="margin-top:12px">'+(dailyRows?'<table class="review-table" id="dailyHistoryTable"><thead><tr>'+sortTh('Date','dailyHistoryTable',0)+sortTh('Trades','dailyHistoryTable',1)+sortTh('Win rate','dailyHistoryTable',2)+sortTh('Gross P&L','dailyHistoryTable',3)+sortTh('Largest loss','dailyHistoryTable',4)+sortTh('Max loss streak','dailyHistoryTable',5)+'</tr></thead><tbody>'+dailyRows+listPaginationMarkup('dailyHistory',dailyHistoryPage):'<div class="review-empty">No active days match these filters.</div>')+'</div></section>':'');
  applyStoredTableSorts();
 }
+function renderTrendlineScanner(){
+ const scriptUrl='https://raw.githubusercontent.com/lalitsinghkushwaha139-alt/trading-yogis/v2-yogi-setup-scanner/tradingview/yogi_setup_scanner.pine';
+ const chartUrl=(symbol)=>'https://www.tradingview.com/chart/?symbol='+encodeURIComponent(symbol);
+ $('pageContent').innerHTML=
+  '<section class="card"><div class="card-head"><div><div class="card-title">Automatic trendline touch &amp; bounce</div><div class="card-sub">Detects three-pivot trendlines and confirms a bounce only after the 5-minute candle closes.</div></div><span class="pill">ALERT ONLY</span></div>'+
+  '<div class="analytics-grid">'+
+   '<div class="mini-card"><div class="mini-label">DIRECTION</div><div class="mini-value">BUY + SELL</div><div class="card-sub">Rising support and falling resistance</div></div>'+
+   '<div class="mini-card"><div class="mini-label">TIMEFRAME</div><div class="mini-value">5 MIN</div><div class="card-sub">Signals only on confirmed 5-minute bars</div></div>'+
+   '<div class="mini-card"><div class="mini-label">TRENDLINE RULE</div><div class="mini-value">3 TOUCHES</div><div class="card-sub">Third confirmed pivot validates the line</div></div>'+
+  '</div></section>'+
+  '<section class="card"><div class="card-head"><div><div class="card-title">1. Open a market chart</div><div class="card-sub">Set the chart to 5 minutes. Install the YOGI indicator on each symbol and create its alerts.</div></div></div>'+
+   '<div class="analytics-grid">'+
+    '<div class="mini-card"><div class="mini-label">INDEX 01</div><div class="mini-value">NIFTY 50</div><div class="card-sub">NSE:NIFTY</div><a class="btn primary small" style="display:inline-block;margin-top:12px;text-decoration:none" href="'+chartUrl('NSE:NIFTY')+'" target="_blank" rel="noopener noreferrer">Open NIFTY chart ↗</a></div>'+
+    '<div class="mini-card"><div class="mini-label">INDEX 02</div><div class="mini-value">BANK NIFTY</div><div class="card-sub">NSE:BANKNIFTY</div><a class="btn primary small" style="display:inline-block;margin-top:12px;text-decoration:none" href="'+chartUrl('NSE:BANKNIFTY')+'" target="_blank" rel="noopener noreferrer">Open Bank Nifty chart ↗</a></div>'+
+   '</div></section>'+
+  '<section class="card"><div class="card-head"><div><div class="card-title">2. Add the YOGI Setup Scanner indicator</div><div class="card-sub">Open the Pine Script source, copy it into TradingView Pine Editor, save, then select “Add to chart”.</div></div><span class="pill">PINE SCRIPT v6</span></div>'+
+   '<ol style="font-size:12px;line-height:1.9;color:var(--muted);padding-left:20px"><li>Open the Pine Script source below.</li><li>Copy the complete code into TradingView → Pine Editor.</li><li>Save it as <strong>YOGI SETUP SCANNER</strong> and add it to the chart.</li><li>Repeat on the other index chart.</li></ol>'+
+   '<a class="btn primary" style="display:inline-block;text-decoration:none" href="'+scriptUrl+'" target="_blank" rel="noopener noreferrer">Open Pine Script source ↗</a>'+
+  '</section>'+
+  '<section class="card"><div class="card-head"><div><div class="card-title">3. Create two alerts on each chart</div><div class="card-sub">In TradingView, click Alert and choose the indicator condition.</div></div></div>'+
+   '<div class="risk-grid"><div class="mini-card"><span class="pill">BUY</span><div class="card-title" style="margin-top:10px">YOGI BUY — Trendline bounce</div><div class="card-sub">Price touches rising support, then closes above it with a bullish candle.</div></div><div class="mini-card"><span class="pill short">SELL</span><div class="card-title" style="margin-top:10px">YOGI SELL — Trendline bounce</div><div class="card-sub">Price touches falling resistance, then closes below it with a bearish candle.</div></div></div>'+
+   '<div class="broker-notice" style="margin-top:14px">Set alert frequency to “Once Per Bar Close”. Enable app push notifications in TradingView if you want alerts on your phone. Create one BUY and one SELL alert for NIFTY, then repeat for Bank Nifty.</div>'+
+  '</section>'+
+  '<section class="chart-notice"><strong>Detection defaults:</strong> pivot strength 5, ATR length 14, touch tolerance 0.15 × ATR. You can adjust these in the indicator settings. The scanner waits for confirmed pivots, so trendline validation is intentionally delayed. It does not guarantee a profitable trade and does not place orders. Use paper trading/backtesting before relying on signals.</section>';
+}
 function renderPage(){
  if(!['dashboard','journal','zerodha','daily-review'].includes(currentPage))stopKiteAutoRefresh();
  document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===currentPage));
- const map={dashboard:['YOUR PERFORMANCE, AT A GLANCE','Trading dashboard'],'daily-review':['ZERODHA TRADE ANALYSIS','Daily Review'],charts:['INDIAN MARKET CHARTS','Live charts'],zerodha:['BROKER CONNECTION','Zerodha account'],coach:['YOUR PERSONAL TRADE INTELLIGENCE','AI Trade Intelligence'],journal:['REVIEW EVERY TRADE','Trade journal'],analytics:['UNDERSTAND YOUR EDGE','Analytics']};
+ const map={dashboard:['YOUR PERFORMANCE, AT A GLANCE','Trading dashboard'],'daily-review':['ZERODHA TRADE ANALYSIS','Daily Review'],charts:['INDIAN MARKET CHARTS','Live charts'],scanner:['AUTOMATIC STRATEGY DETECTION','Yogi Setup Scanner'],zerodha:['BROKER CONNECTION','Zerodha account'],coach:['YOUR PERSONAL TRADE INTELLIGENCE','AI Trade Intelligence'],journal:['REVIEW EVERY TRADE','Trade journal'],analytics:['UNDERSTAND YOUR EDGE','Analytics']};
  $('pageEyebrow').textContent=map[currentPage][0];$('pageTitle').textContent=map[currentPage][1];
- if(currentPage==='daily-review')renderDailyReview();else if(currentPage==='charts')renderCharts();else if(currentPage==='zerodha')renderZerodha();else if(currentPage==='coach')renderCoach();else if(currentPage==='journal')renderJournal();else if(currentPage==='analytics')renderAnalytics();else renderDashboard();
+ if(currentPage==='daily-review')renderDailyReview();else if(currentPage==='charts')renderCharts();else if(currentPage==='scanner')renderTrendlineScanner();else if(currentPage==='zerodha')renderZerodha();else if(currentPage==='coach')renderCoach();else if(currentPage==='journal')renderJournal();else if(currentPage==='analytics')renderAnalytics();else renderDashboard();
  if(['dashboard','journal','zerodha','daily-review'].includes(currentPage))startKiteAutoRefresh();
 }
 function openModal(trade=null){
