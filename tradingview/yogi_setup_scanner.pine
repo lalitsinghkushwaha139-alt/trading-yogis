@@ -1,0 +1,91 @@
+//@version=6
+indicator("YOGI SETUP SCANNER — Trendline Touch & Bounce", overlay=true, max_lines_count=20, max_labels_count=50)
+
+// YOGI SETUP SCANNER
+// Apply to NSE:NIFTY or NSE:BANKNIFTY on a 5-minute chart.
+// Trendlines are built from three confirmed swing pivots.
+// Signals are alerts only; this indicator never places orders.
+
+pivotLen = input.int(5, "Pivot strength", minval=2, maxval=20)
+atrLen = input.int(14, "ATR length", minval=5, maxval=50)
+touchAtr = input.float(0.15, "Trendline touch tolerance (ATR)", minval=0.05, maxval=0.50, step=0.05)
+showLines = input.bool(true, "Show detected trendlines")
+showLabels = input.bool(true, "Show BUY / SELL labels")
+
+atr = ta.atr(atrLen)
+tol = atr * touchAtr
+pl = ta.pivotlow(low, pivotLen, pivotLen)
+ph = ta.pivothigh(high, pivotLen, pivotLen)
+
+// Last three confirmed swing lows.
+var int lowX1 = na
+var int lowX2 = na
+var int lowX3 = na
+var float lowY1 = na
+var float lowY2 = na
+var float lowY3 = na
+
+// Last three confirmed swing highs.
+var int highX1 = na
+var int highX2 = na
+var int highX3 = na
+var float highY1 = na
+var float highY2 = na
+var float highY3 = na
+
+if not na(pl)
+    lowX1 := lowX2
+    lowY1 := lowY2
+    lowX2 := lowX3
+    lowY2 := lowY3
+    lowX3 := bar_index - pivotLen
+    lowY3 := pl
+
+if not na(ph)
+    highX1 := highX2
+    highY1 := highY2
+    highX2 := highX3
+    highY2 := highY3
+    highX3 := bar_index - pivotLen
+    highY3 := ph
+
+lowReady = not na(lowX1) and not na(lowX2) and not na(lowX3) and lowX2 > lowX1 and lowX3 > lowX2
+highReady = not na(highX1) and not na(highX2) and not na(highX3) and highX2 > highX1 and highX3 > highX2
+
+upSlope = lowReady ? (lowY2 - lowY1) / (lowX2 - lowX1) : na
+downSlope = highReady ? (highY2 - highY1) / (highX2 - highX1) : na
+upThirdProjection = lowReady ? lowY1 + upSlope * (lowX3 - lowX1) : na
+downThirdProjection = highReady ? highY1 + downSlope * (highX3 - highX1) : na
+
+uptrendReady = lowReady and upSlope > 0 and math.abs(lowY3 - upThirdProjection) <= nz(ta.atr(atrLen)[pivotLen], atr) * touchAtr
+downtrendReady = highReady and downSlope < 0 and math.abs(highY3 - downThirdProjection) <= nz(ta.atr(atrLen)[pivotLen], atr) * touchAtr
+
+upLine = uptrendReady ? lowY2 + upSlope * (bar_index - lowX2) : na
+downLine = downtrendReady ? highY2 + downSlope * (bar_index - highX2) : na
+
+// A bounce requires the candle to trade into the tolerance band and close
+// back on the correct side with candle direction confirmation.
+timeframeOk = timeframe.isminutes and timeframe.multiplier == 5
+bullTouch = uptrendReady and not na(upLine) and low <= upLine + tol and high >= upLine - tol
+bearTouch = downtrendReady and not na(downLine) and high >= downLine - tol and low <= downLine + tol
+
+buySetup = timeframeOk and barstate.isconfirmed and bullTouch and close > upLine and close > open
+sellSetup = timeframeOk and barstate.isconfirmed and bearTouch and close < downLine and close < open
+
+buySignal = buySetup and not buySetup[1]
+sellSignal = sellSetup and not sellSetup[1]
+
+plot(showLines and uptrendReady ? upLine : na, "Automatic support trendline", color=color.new(color.lime, 0), linewidth=2)
+plot(showLines and downtrendReady ? downLine : na, "Automatic resistance trendline", color=color.new(color.red, 0), linewidth=2)
+
+plotshape(showLabels and buySignal, title="BUY setup", text="BUY", style=shape.labelup, location=location.belowbar, color=color.new(color.lime, 0), textcolor=color.black, size=size.small)
+plotshape(showLabels and sellSignal, title="SELL setup", text="SELL", style=shape.labeldown, location=location.abovebar, color=color.new(color.red, 0), textcolor=color.white, size=size.small)
+
+alertcondition(buySignal, title="YOGI BUY — Trendline bounce", message="YOGI BUY setup on {{ticker}} | {{interval}} | Close: {{close}}. Check your risk plan before trading.")
+alertcondition(sellSignal, title="YOGI SELL — Trendline bounce", message="YOGI SELL setup on {{ticker}} | {{interval}} | Close: {{close}}. Check your risk plan before trading.")
+
+var table status = table.new(position.top_right, 1, 1)
+if barstate.islast
+    statusText = not timeframeOk ? "Set chart to 5 minutes" : (uptrendReady or downtrendReady ? "3-touch trendline detected" : "Waiting for 3 confirmed pivots")
+    statusBg = not timeframeOk ? color.orange : (uptrendReady or downtrendReady ? color.new(color.green, 15) : color.new(color.gray, 65))
+    table.cell(status, 0, 0, statusText, bgcolor=statusBg, text_color=color.white)
